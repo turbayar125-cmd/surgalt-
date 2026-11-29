@@ -568,3 +568,58 @@ create policy "read_all"     on public.green_hats for select to authenticated us
 create policy "admin_insert" on public.green_hats for insert to authenticated with check (public.is_admin());
 create policy "admin_update" on public.green_hats for update to authenticated using (public.is_admin()) with check (public.is_admin());
 create policy "admin_delete" on public.green_hats for delete to authenticated using (public.is_admin());
+
+-- =====================================================================
+--  Харах эрхийн төрөл (засах эрхгүй):
+--    'all'      — бүх алба, бүх цэсийг харна (жишээ: HSE)
+--    'licenses' — өөрийн албаас гадна БҮХ ажилтны эрхийн үнэмлэхийг харна (жишээ: HR)
+--  Сайтын Тохиргоо → "Харах эрхтэй хэрэглэгчид" хэсгээс нэмж, хасна.
+-- =====================================================================
+create table if not exists public.app_viewers (
+  email      text primary key check (email = lower(trim(email))),
+  scope      text not null check (scope in ('all','licenses')),
+  added_at   timestamptz not null default now()
+);
+alter table public.app_viewers enable row level security;
+drop policy if exists "viewers_read"  on public.app_viewers;
+drop policy if exists "viewers_write" on public.app_viewers;
+create policy "viewers_read"  on public.app_viewers for select to authenticated
+  using (public.is_admin() or email = lower(coalesce(auth.jwt() ->> 'email', '')));
+create policy "viewers_write" on public.app_viewers for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+
+create or replace function public.my_scope() returns text
+language sql stable security definer set search_path = public as $$
+  select v.scope from public.app_viewers v
+  where v.email = lower(coalesce(auth.jwt() ->> 'email', '')) and not public.is_admin() limit 1;
+$$;
+revoke all on function public.my_scope() from public, anon;
+grant execute on function public.my_scope() to authenticated;
+
+-- 'all' эрхтэй хүн албаны имэйлээр нэвтэрсэн ч бүх албыг харна
+create or replace function public.my_dept() returns bigint
+language sql stable security definer set search_path = public as $$
+  select d.id from public.departments d
+  where nullif(trim(d.email), '') is not null and lower(trim(d.email)) = lower(coalesce(auth.jwt() ->> 'email', ''))
+    and not public.is_admin() and coalesce(public.my_scope(), '') <> 'all'
+  order by d.id limit 1;
+$$;
+
+create or replace function public.is_license_type(tid bigint) returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce((select coalesce(t.is_license, t.name ~* '^\s*mgl\y|licen[cs]e|үнэмлэх') from public.training_types t where t.id = tid), false);
+$$;
+grant execute on function public.is_license_type(bigint) to authenticated;
+
+drop policy if exists "read_scoped" on public.employees;
+create policy "read_scoped" on public.employees for select to authenticated
+  using (public.my_dept() is null or department_id = public.my_dept() or public.my_scope() = 'licenses');
+drop policy if exists "read_scoped" on public.trainings;
+create policy "read_scoped" on public.trainings for select to authenticated
+  using (public.can_see_emp(employee_id) or (public.my_scope() = 'licenses' and public.is_license_type(training_type_id)));
+
+-- Албаны бүтцийг зөвхөн админ болон тухайн албаны данс засна ('all' харах эрхтэй хүн засахгүй)
+drop policy if exists "org_write" on public.org_nodes;
+create policy "org_write" on public.org_nodes for all to authenticated
+  using (public.is_admin() or (public.my_dept() is not null and department_id = public.my_dept()))
+  with check (public.is_admin() or (public.my_dept() is not null and department_id = public.my_dept()));

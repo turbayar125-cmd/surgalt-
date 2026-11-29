@@ -526,7 +526,7 @@ const CONFIG = {
 const DEMO = !CONFIG.SUPABASE_URL || !CONFIG.SUPABASE_ANON_KEY;
 const sb = (!DEMO && window.supabase) ? window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY) : null;
 
-const APP_VER = '2026.11.26';
+const APP_VER = '2026.11.29';
 const TABLES = { news_posts:'news', booking_items:'bitems', training_bookings:'books', departments:'depts', employees:'emps', training_types:'types', trainings:'trs', reminder_log:'logs', org_nodes:'nodes', deleted_trainings:'dels', green_hats:'gh' };
 const S = {
   ready:false, auth:null, user:null, view:'dash',
@@ -741,11 +741,19 @@ async function loadAll(){
   // is_admin функц байхгүй (шинэ setup.sql ажиллуулаагүй) бол хуучин горимоор бүгд засна
   S.admin = r.error ? /is_admin|function|schema cache/i.test(r.error.message||'') : !!r.data;
   S.admins = [];
+  { const sc = S.admin ? { data:null } : await sb.rpc('my_scope'); S.scope = sc.error ? null : (sc.data ?? null); } // 'all' | 'licenses' | null
   { const m = S.admin ? { data:null } : await sb.rpc('my_dept'); S.myDept = m.error ? null : (m.data ?? null);
     const me = String(S.user?.email || '').toLowerCase().trim();
-    if(!S.admin && !S.myDept && me) S.myDept = S.depts.find(d => String(d.email || '').toLowerCase().trim() === me)?.id ?? null; } // нөөц: албаны имэйлээр таних
+    if(!S.admin && !S.myDept && me && S.scope !== 'all') S.myDept = S.depts.find(d => String(d.email || '').toLowerCase().trim() === me)?.id ?? null; } // нөөц: албаны имэйлээр таних
+  if(S.scope === 'all') S.myDept = null;
+  // 'licenses' эрх: бусад цэсэд өөрийн алба, "Эрхийн үнэмлэх" цэсэд бүх ажилтны үнэмлэх
+  S.licFull = null;
+  if(S.scope === 'licenses' && S.myDept){ S.licFull = { depts:S.depts, emps:S.emps, trs:S.trs };
+    const own = new Set(S.emps.filter(e => e.department_id === S.myDept).map(e => e.id));
+    S.emps = S.emps.filter(e => own.has(e.id)); S.trs = S.trs.filter(t => own.has(t.employee_id)); }
   if(S.myDept){ S.depts = S.depts.filter(d => d.id === S.myDept); S.view = S.view === 'org' ? 'org' : S.view; } // албаны данс: зөвхөн өөрийн алба
-  if(S.admin){ const a = await sb.from('app_admins').select('*').order('added_at'); if(!a.error) S.admins = a.data; }
+  if(S.admin){ const a = await sb.from('app_admins').select('*').order('added_at'); if(!a.error) S.admins = a.data;
+    const v = await sb.from('app_viewers').select('*').order('added_at'); S.viewers = v.error ? null : v.data; }
   { const t = await sb.from('employees').select('roster,poi').limit(1); S.extra = !t.error; }
   try{ S.news = await fetchAll('news_posts'); S.hasNews = true; } catch(e){ console.warn('news:', e.message); S.news = []; S.hasNews = false; }
   { const t = await sb.from('booking_items').select('added_at,changed_at,changes').limit(1); S.biMark = !t.error; }
@@ -1191,7 +1199,7 @@ function teamStats(members){
 const statusBar = st => `<span class="bar" title="Хүчинтэй ${st.c.ok} · Дөхсөн ${st.c.warn} · Дууссан ${st.c.bad}"><i class="b-ok" style="width:${st.w(st.c.ok)}%"></i><i class="b-warn" style="width:${st.w(st.c.warn)}%"></i><i class="b-bad" style="width:${st.w(st.c.bad)}%"></i></span>`;
 
 /* ---------- сонгодог org chart (нэвтэрсэн бүх хэрэглэгч засна) ---------- */
-const canOrg = () => DEMO || !!S.user;
+const canOrg = () => DEMO || S.admin || (!!S.user && !!S.myDept); // 'all' харах эрхтэй хүн засахгүй
 const deptNodes = id => S.nodes.filter(n => n.department_id === id);
 const nodeSort = (a, b) => (a.sort ?? 0) - (b.sort ?? 0) || a.id - b.id;
 function kidsMap(id){ const K = new Map(); for(const n of deptNodes(id)){ const k = n.parent_id ?? 0; if(!K.has(k)) K.set(k, []); K.get(k).push(n); } K.forEach(l => l.sort(nodeSort)); return K; }
@@ -1449,7 +1457,12 @@ function listTrs(){
 /* --- Монгол улсын эрхийн үнэмлэх --- */
 const isLic = t => t ? (t.is_license != null ? !!t.is_license : /^\s*mgl\b|licen[cs]e|үнэмлэх/i.test(t.name)) : false;
 const licTypes = () => sortedTypes().filter(isLic);
-function viewLic(){
+// "licenses" эрхтэй хүнд эрхийн үнэмлэхийн хуудсыг бүх албаар нь харуулна
+function withLicData(fn){ if(!S.licFull) return fn();
+  const own = { depts:S.depts, emps:S.emps, trs:S.trs }; Object.assign(S, S.licFull, { licSwap:true }); reindex();
+  try{ return fn(); } finally{ Object.assign(S, own, { licSwap:false }); reindex(); } }
+function viewLic(){ return withLicData(viewLicInner); }
+function viewLicInner(){
   const f = S.lf ||= { q:'', dept:'', type:'', status:'' };
   const types = licTypes(), tset = new Set(types.map(t => t.id));
   const all = activeCurrent().filter(c => tset.has(c.training_type_id));
@@ -1508,12 +1521,13 @@ function filteredLic(){
     return tset.has(c.training_type_id) && (!f.dept || String(e.department_id) === String(f.dept)) && (!f.type || String(c.training_type_id) === String(f.type)) && (!f.status || c.status === f.status)
       && (!q || (e.full_name + ' ' + (e.emp_code||'') + ' ' + (c.certificate_no||'')).toLowerCase().includes(q)); }).sort((a,b) => a.days - b.days);
 }
-function listLic(){
+function listLic(){ return withLicData(listLicInner); }
+function listLicInner(){
   const l = filteredLic();
   if(!l.length) return `<div class="panel empty">Тохирох үнэмлэх олдсонгүй.</div>`;
   return `<p class="count">${l.length} үнэмлэх</p><div class="panel tbl-wrap"><table class="tbl"><thead><tr><th>Ажилтан</th><th>Үнэмлэх</th><th>Дугаар</th><th>Олгосон</th><th>Дуусах</th><th>Төлөв</th><th>Баталгаа</th><th></th></tr></thead><tbody>
   ${l.map(c => { const e = IDX.emp.get(c.employee_id); return `<tr>
-    <td><button class="who btn-link" data-act="profile" data-id="${e.id}" style="color:inherit">${avatar(e,'sm')}<span style="text-align:left"><b style="font-weight:500">${esc(e.full_name)}</b><br><span class="p-sub">${esc(deptName(e.department_id))} · ${esc(e.position||'')}</span></span></button></td>
+    <td><button class="who btn-link" ${S.licSwap && e.department_id !== S.myDept ? 'disabled style="color:inherit;cursor:default"' : `data-act="profile" data-id="${e.id}" style="color:inherit"`}>${avatar(e,'sm')}<span style="text-align:left"><b style="font-weight:500">${esc(e.full_name)}</b><br><span class="p-sub">${esc(deptName(e.department_id))} · ${esc(e.position||'')}</span></span></button></td>
     <td>${esc(typeName(c.training_type_id))}</td><td class="mono">${esc(c.certificate_no||'—')}</td><td class="mono">${fmtDate(c.completed_on)}</td><td class="mono">${fmtDate(c.expires_on)}</td>
     <td>${chip(c.status, daysText(c.days))}</td><td>${c.proof_url ? proofThumb(c.proof_url) : '<span class="faint">—</span>'}</td><td class="num">${S.admin ? `<button class="btn btn-sm" data-act="lic-edit" data-id="${c.id}">Засах</button> <button class="btn btn-sm" data-act="lic-renew" data-id="${c.id}">Сунгах</button>` : ''}</td></tr>`; }).join('')}
   </tbody></table></div>`;
@@ -1902,6 +1916,12 @@ function viewSettings(){
     <p class="note">Энд бүртгэлтэй имэйлээр нэвтэрсэн хүн мэдээлэл засна. Бусад нэвтэрсэн хүн <b>зөвхөн харна</b>. Шинэ хүнд нэвтрэх эрх өгөхдөө Supabase → Authentication → Users → <b>Add user</b> хэсгээс үүсгэнэ.</p>
     ${S.admins.map(a => `<div class="set-row two"><span>${esc(a.email)}${a.email === (S.user?.email||'').toLowerCase() ? ' <span class="muted">(та)</span>' : ''}</span>${a.email === (S.user?.email||'').toLowerCase() || S.admins.length < 2 ? '<span></span>' : `<button class="btn btn-sm btn-danger" data-act="del-admin" data-email="${esc(a.email)}">Хасах</button>`}</div>`).join('')}
     <form data-form="add-admin" class="set-row two"><input class="inp" name="email" type="email" placeholder="admin@otpclicenses.mn" required aria-label="Админ имэйл"><button class="btn btn-sm" type="submit">Админ нэмэх</button></form>
+  </div></section>
+  <section class="panel"><div class="panel-head"><h2>Харах эрхтэй хэрэглэгчид</h2><span class="chip chip-plain">${(S.viewers || []).length}</span></div><div class="panel-body" style="display:flex;flex-direction:column;gap:10px">
+    ${S.viewers == null && !DEMO ? '<p class="note" style="color:var(--bad)">Идэвхжүүлэхийн тулд setup.sql-ийн "Харах эрхийн төрөл" хэсгийг Supabase дээр ажиллуулна уу.</p>' : ''}
+    <p class="note">Засах эрхгүй, зөвхөн харна. <b>Бүгдийг харах</b> — бүх алба, бүх цэс (жишээ нь HSE). <b>Эрхийн үнэмлэх</b> — өөрийн албаас гадна бүх ажилтны эрхийн үнэмлэхийг харна (жишээ нь HR). Хэрэглэгчийг Supabase → Authentication → Users хэсэгт үүсгэсэн байх ёстой.</p>
+    ${(S.viewers || []).map(v => `<div class="set-row two"><span>${esc(v.email)} <span class="chip chip-plain">${v.scope === 'all' ? 'Бүгдийг харах' : 'Эрхийн үнэмлэх'}</span></span><button class="btn btn-sm btn-danger" data-act="del-viewer" data-email="${esc(v.email)}">Хасах</button></div>`).join('')}
+    <form data-form="add-viewer" class="set-row" style="display:flex;gap:8px;flex-wrap:wrap"><input class="inp" name="email" type="email" placeholder="hse@premiumconcrete.mn" required aria-label="Имэйл" style="flex:1;min-width:220px"><select class="inp" name="scope" aria-label="Эрх"><option value="all">Бүгдийг харах</option><option value="licenses">Эрхийн үнэмлэх</option></select><button class="btn btn-sm" type="submit">Нэмэх</button></form>
   </div></section>
   <section class="panel" id="import"><div class="panel-head"><h2>Excel матриц оруулах</h2><span class="last-imp">${lastImportText()}</span></div><div class="panel-body" style="display:flex;flex-direction:column;gap:14px">
     <div class="drop" data-drop>
@@ -2549,6 +2569,8 @@ const ACT = {
   'del-type': async a => { const t = IDX.type.get(Number(a.dataset.id)); const c = S.trs.filter(x => x.training_type_id === t.id).length; if(!await askConfirm(`"${t.name}"-г устгах уу?${c?` Үүнтэй холбоотой ${c} бичлэг мөн устна.`:''}`)) return; await run(async () => { await dbDelete('training_types', t.id); render(); }, 'Устгагдлаа'); },
   'pick-photo': a => { const id = Number(a.dataset.id); const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
     inp.onchange = () => setPhoto(id, inp.files[0]); inp.click(); },
+  'del-viewer': async a => { const em = a.dataset.email; if(!await askConfirm(`${em}-ийн харах эрхийг хасах уу?`, 'Хасах')) return;
+    await run(async () => { if(!DEMO){ const { error } = await sb.from('app_viewers').delete().eq('email', em); if(error) throw error; } S.viewers = (S.viewers || []).filter(v => v.email !== em); render(); }, 'Эрх хасагдлаа'); },
   'del-admin': async a => { const em = a.dataset.email; if(!await askConfirm(`${em}-ийн админ эрхийг хасах уу? Тэр зөвхөн харах эрхтэй болно.`, 'Хасах')) return;
     await run(async () => { if(!DEMO){ const { error } = await sb.from('app_admins').delete().eq('email', em); if(error) throw error; } S.admins = S.admins.filter(x => x.email !== em); render(); }, 'Эрх хасагдлаа'); },
   'bp-apply': a => applyBulkPhotos(a),
@@ -2783,6 +2805,9 @@ const FORMS = {
   'lic-types': async f => { if(!S.hasLicFlag) return toast('Эхлээд setup.sql-ийг Supabase дээр ажиллуулна уу','bad');
     const on = new Set($$('input[name=lic]:checked', f).map(i => Number(i.value)));
     const r = await run(async () => { for(const t of S.types){ const v = on.has(t.id); if(isLic(t) !== v || t.is_license == null) await dbUpdate('training_types', t.id, { is_license:v }); } return true; }, 'Хадгалагдлаа'); if(r){ closeModal(); render(); } },
+  'add-viewer': async f => { const em = f.email.value.trim().toLowerCase(), scope = f.scope.value;
+    await run(async () => { let row = { email:em, scope }; if(!DEMO){ const { data, error } = await sb.from('app_viewers').upsert(row).select().single(); if(error) throw error; row = data; }
+      S.viewers = [...(S.viewers || []).filter(v => v.email !== em), row]; render(); }, 'Эрх нэмэгдлээ'); },
   'add-admin': async f => { const em = f.email.value.trim().toLowerCase(); if(S.admins.some(a => a.email === em)) return toast('Аль хэдийн админ байна','bad');
     await run(async () => { let row = { email:em }; if(!DEMO){ const { data, error } = await sb.from('app_admins').insert(row).select().single(); if(error) throw error; row = data; } S.admins.push(row); render(); }, 'Админ нэмэгдлээ'); },
   'add-type': async f => { const n = f.name.value.trim(), m = Number(f.months.value)||12; await run(async () => { await dbInsert('training_types', { name:n, validity_months:m }); render(); }, 'Сургалт нэмэгдлээ'); }
