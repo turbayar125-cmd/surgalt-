@@ -1040,7 +1040,8 @@ const ghState = (g, st) => { const v = ghVal(g, st[0]); if(ghIsDone(v)) return {
   return d < 0 ? { c:'late', t:`${-d} хоног хоцорсон`, due } : d <= 7 ? { c:'soon', t:d ? `${d} хоногийн дараа` : 'Өнөөдөр', due } : { c:'wait', t:fmtDate(due) + ' хүртэл', due }; };
 function demoGreen(){ return S.emps.slice(3, 9).map((e, i) => ({ id:i + 1, employee_id:e.id, sap:e.emp_code, full_name:e.full_name, position:e.position, dept_name:deptName(e.department_id),
   start_on:addDays(todayStr(), -[95, 70, 45, 31, 12, 3][i]), steps:{ intro:'Completed', d30:i < 3 ? 'Completed' : 'no action', d60:i < 1 ? 'Completed' : 'no action', d90:'no action', test:'no action', conf:'no action' } })); }
-function viewGreen(){
+function viewGreen(){ return withLicData(viewGreenInner); } // HR ('licenses' эрх): бүх албаны ногоон малгайтныг зурагтай нь харна
+function viewGreenInner(){
   const f = S.ghf ||= { q:'', dept:'', white:false };
   if(!S.hasGh) return `<div class="page-head"><div><h1>Ногоон малгай</h1></div></div><div class="panel panel-body"><p class="note">Энэ хэсгийг ашиглахын тулд Supabase SQL Editor дээр <b>setup.sql</b>-ийн "Ногоон малгай" хэсгийг ажиллуулна уу.</p></div>`;
   const all = (S.gh || []).map(g => ({ g, e:g.employee_id ? IDX.emp.get(g.employee_id) : null }));  // бүх хэрэглэгчид (албаны данс ч) бүх ногоон малгайтай ажилчдыг харна
@@ -1055,7 +1056,7 @@ function viewGreen(){
   const last = S.settings?.last_gh;
   const rows = list.map(({ g, e }) => { const done = ghDone(g), days = g.start_on ? -daysUntil(g.start_on) : null;
     return `<tr class="${done ? 'gh-white' : ''}"><td>${done ? '' : GH_ICON(22)}</td>
-      <td><span style="display:flex;gap:10px;align-items:center">${avatar(e || { full_name:g.full_name }, 'md')}<span>${e ? `<button data-act="profile" data-id="${e.id}" style="text-align:left;background:none;border:0;padding:0;color:var(--accent);cursor:pointer;font:inherit"><b>${esc(e.full_name)}</b></button>` : `<b>${esc(g.full_name)}</b>`}<br><span class="muted mono" style="font-size:12px">${esc(g.sap || '')}</span>${e ? '' : ' <span class="faint" style="font-size:11px" title="Ажилтны жагсаалтад SAP кодоор олдсонгүй">· системд олдоогүй</span>'}</span></span></td>
+      <td><span style="display:flex;gap:10px;align-items:center">${avatar(e || { full_name:g.full_name }, 'md')}<span>${e ? `<button ${S.licSwap && e.department_id !== S.myDept ? 'disabled' : 'data-act="profile"'} data-id="${e.id}" style="text-align:left;background:none;border:0;padding:0;color:var(--accent);cursor:pointer;font:inherit"><b>${esc(e.full_name)}</b></button>` : `<b>${esc(g.full_name)}</b>`}<br><span class="muted mono" style="font-size:12px">${esc(g.sap || '')}</span>${e ? '' : ' <span class="faint" style="font-size:11px" title="Ажилтны жагсаалтад SAP кодоор олдсонгүй">· системд олдоогүй</span>'}</span></span></td>
       <td>${esc(g.position || e?.position || '—')}<br><span class="muted" style="font-size:12px">${esc(e ? deptName(e.department_id) : g.dept_name || '')}</span></td>
       <td class="mono">${fmtDate(g.start_on)}<br><span class="muted" style="font-size:12px">${days != null ? `${days} дэх хоног` : ''}</span></td>
       ${GH_STEPS.map(st => { const x = ghState(g, st); return `<td><span class="gh-st ${x.c}" ${x.due ? `title="Хийх хугацаа: ${fmtDate(x.due)}"` : ''}>${x.c === 'done' ? `<b>${esc(x.t)}</b>` : `<b>Хийгдээгүй</b>${x.due ? `<small>${esc(x.t)}</small>` : ''}`}</span></td>`; }).join('')}</tr>`; }).join('');
