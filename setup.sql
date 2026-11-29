@@ -589,26 +589,26 @@ create policy "viewers_write" on public.app_viewers for all to authenticated
   using (public.is_admin()) with check (public.is_admin());
 
 create or replace function public.my_scope() returns text
-language sql stable security definer set search_path = public as $$
+language sql stable security definer set search_path = public as $fn$
   select v.scope from public.app_viewers v
   where v.email = lower(coalesce(auth.jwt() ->> 'email', '')) and not public.is_admin() limit 1;
-$$;
+$fn$;
 revoke all on function public.my_scope() from public, anon;
 grant execute on function public.my_scope() to authenticated;
 
 -- 'all' эрхтэй хүн албаны имэйлээр нэвтэрсэн ч бүх албыг харна
 create or replace function public.my_dept() returns bigint
-language sql stable security definer set search_path = public as $$
+language sql stable security definer set search_path = public as $fn$
   select d.id from public.departments d
   where nullif(trim(d.email), '') is not null and lower(trim(d.email)) = lower(coalesce(auth.jwt() ->> 'email', ''))
     and not public.is_admin() and coalesce(public.my_scope(), '') <> 'all'
   order by d.id limit 1;
-$$;
+$fn$;
 
 create or replace function public.is_license_type(tid bigint) returns boolean
-language sql stable security definer set search_path = public as $$
+language sql stable security definer set search_path = public as $fn$
   select coalesce((select coalesce(t.is_license, t.name ~* '^\s*mgl\y|licen[cs]e|үнэмлэх') from public.training_types t where t.id = tid), false);
-$$;
+$fn$;
 grant execute on function public.is_license_type(bigint) to authenticated;
 
 drop policy if exists "read_scoped" on public.employees;
