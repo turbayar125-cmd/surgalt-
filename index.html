@@ -1554,7 +1554,7 @@ const biName = b => { const e = b.employee_id && IDX.emp.get(b.employee_id); ret
 const biType = b => b.training_type_id ? typeName(b.training_type_id) : (b.training_name || '—');
 function dueList(){
   const today = todayStr(), booked = new Map(); // захиалгад орсон хүмүүс — хамгийн ойрын захиалгын огноотой нь
-  for(const b of S.bitems){ if(b.status !== 'planned' || !b.start_on || b.start_on < addDays(today, -7)) continue; // огноогүй захиалгыг захиалагдсан гэж тооцохгүй const k = b.training_type_id + ':' + b.employee_id, o = booked.get(k);
+  for(const b of S.bitems){ if(b.status !== 'planned' || !b.start_on || b.start_on < addDays(today, -7)) continue; /* огноогүй захиалгыг захиалагдсан гэж тооцохгүй */ const k = b.training_type_id + ':' + b.employee_id, o = booked.get(k);
     if(!o || (b.start_on || '9') < (o.start_on || '9')) booked.set(k, b); }
   S.dueBooked = booked;
   const by = new Map(), grp = tid => { if(!by.has(tid)) by.set(tid, { bad:0, warn:0, ids:[], booked:[] }); return by.get(tid); };
