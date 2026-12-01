@@ -2833,6 +2833,8 @@ document.addEventListener('submit', ev => { const f = ev.target; if(!f.dataset.f
 
 /* ---------- boot ---------- */
 async function start(){
+  // Зөвхөн LIF Board-ын бүртгэл (otpclif.mn) энд нэвтрэхгүй
+  if(!DEMO && sb){ try{ const r = await sb.rpc('lif_only'); if(r.data === true){ await sb.auth.signOut(); S.user = null; S.auth = 'login'; render(); toast('Энэ бүртгэл зөвхөн LIF Board (otpclif.mn)-д зориулагдсан', 'bad'); return; } }catch(e){} }
   S.ready = false; S.auth = null; render();
   try{ await loadAll(); reindex(); S.ready = true; render(); }
   catch(e){ console.error(e); $('#app').innerHTML = `<div class="login"><div class="panel"><div class="panel-body"><h2 style="font-size:16px">Өгөгдөл ачаалж чадсангүй</h2><p class="muted">${esc(e.message||e)}</p><p class="note">setup.sql-ийг Supabase дээр ажиллуулсан эсэх, CONFIG дахь URL, түлхүүр зөв эсэхийг шалгана уу.</p></div></div></div>`; }
