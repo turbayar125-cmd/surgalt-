@@ -319,6 +319,8 @@ body.ro .tbl td.num:has([data-act="renew"]),body.ro .tr-act,body.ro .drop,body.r
 .gh-st.soon{background:rgba(224,160,40,.12);border-color:rgba(224,160,40,.4);color:#a26b00}
 .gh-st.wait{color:var(--muted)}
 .tbl tr.gh-white td{opacity:.6}
+.bk-p.is-booked{background:rgba(47,110,210,.06);border-color:rgba(47,110,210,.35)}
+.bk-pn .bk-when{color:var(--accent);font-weight:600;white-space:normal;overflow:visible}
 .gh-tbl td:nth-child(2){min-width:230px} .gh-tbl td:nth-child(3){min-width:140px} .gh-tbl td:nth-child(4){white-space:nowrap}
 table.tbl{width:100%;border-collapse:collapse;font-size:13.5px}
 .tbl th{text-align:left;font-size:12px;font-weight:600;color:var(--muted);padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap;background:var(--surface)}
@@ -1551,10 +1553,14 @@ const biDept = b => { const e = b.employee_id && IDX.emp.get(b.employee_id); ret
 const biName = b => { const e = b.employee_id && IDX.emp.get(b.employee_id); return e ? e.full_name : (b.full_name || '—'); };
 const biType = b => b.training_type_id ? typeName(b.training_type_id) : (b.training_name || '—');
 function dueList(){
-  const today = todayStr(), booked = new Set(S.bitems.filter(b => b.status === 'planned' && (!b.start_on || b.start_on >= addDays(today, -7))).map(b => b.training_type_id + ':' + b.employee_id));
-  const by = new Map();
-  for(const c of activeCurrent()){ if(c.days > 60 || booked.has(c.training_type_id + ':' + c.employee_id)) continue;
-    if(!by.has(c.training_type_id)) by.set(c.training_type_id, { bad:0, warn:0, ids:[] }); const g = by.get(c.training_type_id); g.ids.push(c.employee_id); c.days < 0 ? g.bad++ : g.warn++; }
+  const today = todayStr(), booked = new Map(); // захиалгад орсон хүмүүс — хамгийн ойрын захиалгын огноотой нь
+  for(const b of S.bitems){ if(b.status !== 'planned' || (b.start_on && b.start_on < addDays(today, -7))) continue; const k = b.training_type_id + ':' + b.employee_id, o = booked.get(k);
+    if(!o || (b.start_on || '9') < (o.start_on || '9')) booked.set(k, b); }
+  S.dueBooked = booked;
+  const by = new Map(), grp = tid => { if(!by.has(tid)) by.set(tid, { bad:0, warn:0, ids:[], booked:[] }); return by.get(tid); };
+  for(const c of activeCurrent()){ if(c.days > 60) continue; const k = c.training_type_id + ':' + c.employee_id;
+    if(booked.has(k)){ grp(c.training_type_id).booked.push(c.employee_id); continue; }
+    const g = grp(c.training_type_id); g.ids.push(c.employee_id); c.days < 0 ? g.bad++ : g.warn++; }
   return [...by].map(([tid, g]) => ({ tid, ...g })).sort((a, b) => b.ids.length - a.ids.length);
 }
 function bkFiltered(){
@@ -1603,16 +1609,18 @@ function viewBook(){
 function bkDueView(due){
   const v = S.bv, q = v.q.trim().toLowerCase();
   const cur = new Map(activeCurrent().map(c => [c.training_type_id + ':' + c.employee_id, c]));
-  const groups = due.map(g => ({ ...g, ppl:g.ids.map(id => IDX.emp.get(id)).filter(e => e && (!v.dept || deptName(e.department_id) === v.dept) && (!q || (e.full_name + ' ' + (e.emp_code||'') + ' ' + typeName(g.tid)).toLowerCase().includes(q)))
-    .sort((a, b) => cur.get(g.tid + ':' + a.id).days - cur.get(g.tid + ':' + b.id).days) })).filter(g => g.ppl.length);
+  const pick = (g, ids) => ids.map(id => IDX.emp.get(id)).filter(e => e && (!v.dept || deptName(e.department_id) === v.dept) && (!q || (e.full_name + ' ' + (e.emp_code||'') + ' ' + typeName(g.tid)).toLowerCase().includes(q)))
+    .sort((a, b) => cur.get(g.tid + ':' + a.id).days - cur.get(g.tid + ':' + b.id).days);
+  const groups = due.map(g => ({ ...g, ppl:pick(g, g.ids), bk:pick(g, g.booked || []) })).filter(g => g.ppl.length || g.bk.length);
   if(!groups.length) return '<div class="panel empty">Захиалга хэрэгтэй хүн алга. Бүгд хамрагдсан эсвэл захиалгад орсон байна.</div>';
-  const total = groups.reduce((s, g) => s + g.ppl.length, 0);
-  return `<p class="note" style="margin:0">Хугацаа нь дууссан эсвэл 60 хоногт дуусах, захиалгад ороогүй <b>${total}</b> тохиолдол · ${groups.length} сургалт</p>
+  const total = groups.reduce((s, g) => s + g.ppl.length, 0), totalBk = groups.reduce((s, g) => s + g.bk.length, 0);
+  const card = (g, e, bk) => { const c = cur.get(g.tid + ':' + e.id), b = bk && S.dueBooked?.get(g.tid + ':' + e.id);
+    return `<span class="bk-p ${bk ? 'is-booked' : ''}" data-act="profile" data-id="${e.id}" title="${esc(e.position||'')}${b ? ` · Захиалагдсан: ${fmtDate(b.start_on)}${b.start_time ? ' ' + b.start_time : ''}${b.location ? ' · ' + b.location : ''}` : ''}">${avatar(e,'sm')}<span class="bk-pn"><b>${esc(e.full_name)}</b><small>${esc(deptName(e.department_id))} · ${esc(e.position||'')}</small>${b ? `<small class="bk-when">📅 ${b.start_on ? fmtDate(b.start_on) + '-нд' : ''} захиалагдсан</small>` : ''}</span>${chip(c.status, c.days < 0 ? `${-c.days} хоног хэтэрсэн` : `${c.days} хоног`)}</span>`; };
+  return `<p class="note" style="margin:0">Хугацаа нь дууссан эсвэл 60 хоногт дуусах, захиалгад ороогүй <b>${total}</b> тохиолдол · ${groups.length} сургалт${totalBk ? ` · <span style="color:var(--accent)">${totalBk} нь аль хэдийн захиалагдсан</span>` : ''}</p>
   ${groups.map(g => { const bad = g.ppl.filter(e => cur.get(g.tid + ':' + e.id).days < 0).length, warn = g.ppl.length - bad;
-    return `<section class="panel"><details class="due-g"><summary class="panel-head" style="cursor:pointer;border-bottom:0"><span style="min-width:0"><h2>${esc(typeName(g.tid))}</h2><span class="p-sub">${bad ? `<span style="color:var(--bad)">${bad} дууссан</span>` : ''}${bad && warn ? ' · ' : ''}${warn ? `<span style="color:var(--warn)">${warn} дуусах дөхсөн</span>` : ''}</span></span>
-      <span class="chips-row" style="align-items:center">${deptChips(g.ppl.map(e => ({ employee_id:e.id })))}<span class="chip chip-acc">${g.ppl.length} хүн</span>${S.admin ? `<button class="btn btn-sm btn-primary" data-act="bk-new" data-type="${g.tid}" data-ids="${g.ppl.map(e => e.id).join(',')}">Захиалах</button>` : ''}</span></summary>
-      <div class="panel-body" style="border-top:1px solid var(--line-2)"><div class="bk-ppl">${g.ppl.map(e => { const c = cur.get(g.tid + ':' + e.id);
-        return `<span class="bk-p" data-act="profile" data-id="${e.id}" title="${esc(e.position||'')}">${avatar(e,'sm')}<span class="bk-pn"><b>${esc(e.full_name)}</b><small>${esc(deptName(e.department_id))} · ${esc(e.position||'')}</small></span>${chip(c.status, c.days < 0 ? `${-c.days} хоног хэтэрсэн` : `${c.days} хоног`)}</span>`; }).join('')}</div></div></details></section>`; }).join('')}`;
+    return `<section class="panel"><details class="due-g"><summary class="panel-head" style="cursor:pointer;border-bottom:0"><span style="min-width:0"><h2>${esc(typeName(g.tid))}</h2><span class="p-sub">${bad ? `<span style="color:var(--bad)">${bad} дууссан</span>` : ''}${bad && warn ? ' · ' : ''}${warn ? `<span style="color:var(--warn)">${warn} дуусах дөхсөн</span>` : ''}${(bad || warn) && g.bk.length ? ' · ' : ''}${g.bk.length ? `<span style="color:var(--accent)">${g.bk.length} захиалагдсан</span>` : ''}</span></span>
+      <span class="chips-row" style="align-items:center">${deptChips(g.ppl.map(e => ({ employee_id:e.id })))}<span class="chip chip-acc">${g.ppl.length} хүн</span>${S.admin && g.ppl.length ? `<button class="btn btn-sm btn-primary" data-act="bk-new" data-type="${g.tid}" data-ids="${g.ppl.map(e => e.id).join(',')}">Захиалах</button>` : ''}</span></summary>
+      <div class="panel-body" style="border-top:1px solid var(--line-2)"><div class="bk-ppl">${g.ppl.map(e => card(g, e, false)).join('')}${g.bk.map(e => card(g, e, true)).join('')}</div></div></details></section>`; }).join('')}`;
 }
 const bookImportBtn = (label = 'Захиалгын Excel', cls = 'btn') => `<label class="${cls}" style="cursor:pointer">${label}<input type="file" accept=".xlsx,.xls,.xlsm" data-bookimport hidden></label>`;
 const timeSpan = b => b.start_time ? `${b.start_time}${b.end_time ? '–' + b.end_time : ''}` : '';
