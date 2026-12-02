@@ -537,7 +537,7 @@ const CONFIG = {
 const DEMO = !CONFIG.SUPABASE_URL || !CONFIG.SUPABASE_ANON_KEY;
 const sb = (!DEMO && window.supabase) ? window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY) : null;
 
-const APP_VER = '2026.11.30';
+const APP_VER = '2026.12.02';
 const TABLES = { news_posts:'news', booking_items:'bitems', training_bookings:'books', departments:'depts', employees:'emps', training_types:'types', trainings:'trs', reminder_log:'logs', org_nodes:'nodes', deleted_trainings:'dels', green_hats:'gh' };
 const S = {
   ready:false, auth:null, user:null, view:'dash',
@@ -762,6 +762,8 @@ async function loadAll(){
   if(S.scope === 'all') S.myDept = null;
   // HR албаны данс: "Ногоон малгай", "Эрхийн үнэмлэх" цэсэд бүх албыг харна (тусад нь эрх нэмээгүй ч)
   if(!S.admin && !S.scope && S.myDept && normKey(S.depts.find(d => d.id === S.myDept)?.name) === 'hr') S.scope = 'licenses';
+  // HSE албаны данс: бүх алба, бүх цэсийг харна (засах эрхгүй)
+  if(!S.admin && !S.scope && S.myDept && normKey(S.depts.find(d => d.id === S.myDept)?.name) === 'hse'){ S.scope = 'all'; S.myDept = null; }
   // 'licenses' эрх: бусад цэсэд өөрийн алба, "Эрхийн үнэмлэх" цэсэд бүх ажилтны үнэмлэх
   S.licFull = null;
   if(S.scope === 'licenses' && S.myDept){ S.licFull = { depts:S.depts, emps:S.emps, trs:S.trs };
