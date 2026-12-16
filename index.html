@@ -506,6 +506,8 @@ span.ob-empty{cursor:default}
 .login{min-height:100vh;display:grid;place-items:center;padding:24px max(16px,env(safe-area-inset-left,0px))}
 .login .panel{width:100%;max-width:380px}
 /* Нүүр: модуль сонгох */
+.side-back{display:flex;align-items:center;gap:6px;margin:0 0 10px;padding:6px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#dfe6f0;font:inherit;font-size:13px;font-weight:600;cursor:pointer;width:max-content}
+.side-back:hover{background:rgba(255,255,255,.14);color:#fff}
 .hub{min-height:100vh;display:flex;flex-direction:column;color:#fff;background:linear-gradient(rgba(14,55,82,.82),rgba(10,35,55,.92)),url('login-bg.jpg') center/cover no-repeat fixed}
 .hub-head{display:flex;align-items:center;justify-content:space-between;padding:20px clamp(16px,4vw,48px)}
 .hub-logo{height:30px}
@@ -1032,7 +1034,7 @@ function render(){
     if(S.auth === 'login') { app.innerHTML = viewLogin(); return; }
     app.innerHTML = `<div class="login"><div class="spinner" role="status" aria-label="Ачаалж байна"></div></div>`; return;
   }
-  if(!S.module){ try{ S.module = sessionStorage.getItem('pc_module') || null; } catch{} }
+  if(!S.module){ try{ S.module = sessionStorage.getItem('pc_module') || null; if(S.module && !history.state?.pcm) history.pushState({ pcm:S.module }, ''); } catch{} }
   if(S.module !== 'training'){ document.body.classList.remove('ro'); app.innerHTML = viewHub(); return; }
   const bad = activeCurrent().filter(c => c.status === 'bad').length;
   document.body.classList.toggle('ro', !S.admin);
@@ -1043,7 +1045,8 @@ function render(){
   S._rv = { view:S.view, org:S.org };
   app.innerHTML = `<div class="shell">
     <aside class="side">
-      <div class="brand"><img class="brand-logo" src="logo-dark.png" alt="Premium"><img class="brand-mark-img" src="logo-mark.png" alt="Premium"><span class="brand-app">Сургалтын бүртгэл</span></div>
+      <button class="side-back" data-act="hub-home" title="Үндсэн нүүр хуудас руу буцах"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg><span class="lbl">Үндсэн нүүр</span></button>
+      <div class="brand" data-act="hub-home" title="Үндсэн нүүр хуудас" style="cursor:pointer"><img class="brand-logo" src="logo-dark.png" alt="Premium"><img class="brand-mark-img" src="logo-mark.png" alt="Premium"><span class="brand-app">Сургалтын бүртгэл</span></div>
       <nav class="nav" aria-label="Цэс">${nav.map(([k,l]) => `<button data-act="nav" data-v="${k}" ${S.view===k?'aria-current="page"':''}>${I[k]}<span class="lbl">${l}</span>${k==='trs'&&bad?`<span class="badge">${bad}</span>`:''}${k==='news'&&newsUnread()?`<span class="badge" style="background:#3d7be0">${newsUnread()}</span>`:''}</button>`).join('')}</nav>
       <div class="side-foot"><button class="logout" data-act="hub-home" title="Нүүр хуудас руу буцах" aria-label="Нүүр хуудас">${I.dash}<span class="lbl">Нүүр хуудас</span></button><span class="faint" style="font-size:11px">Хувилбар ${APP_VER}</span>${DEMO ? '<span>Демо горим</span>' : `<span class="role ${S.admin?'adm':'view'}">${S.admin?'Админ':S.myDept?esc(deptName(S.myDept))+' алба':'Зөвхөн харах'}</span><span class="who-email">${esc(S.user?.email||'')}</span><button class="logout" data-act="logout" title="Системээс гарах" aria-label="Системээс гарах">${I.out}<span class="lbl">Системээс гарах</span></button>`}</div>
     </aside>
@@ -2712,7 +2715,7 @@ const ACT = {
     if(all && !await askConfirm('Та итгэлтэй байна уу? Сүүлчийн баталгаажуулалт.', 'Тийм, устга')) return;
     a.disabled = true; const r = await run(async () => { await wipeAll(all); return true; }, all ? 'Бүх өгөгдөл цэвэрлэгдлээ' : 'Сургалтын бүртгэл цэвэрлэгдлээ'); a.disabled = false; if(r) render(); },
   'hub-open': a => { const m = a.dataset.m; if(m === 'shift'){ toast('Ээлж солилтын хэсэг тун удахгүй нэмэгдэнэ'); return; }
-    S.module = m; try{ sessionStorage.setItem('pc_module', m); } catch{} render(); window.scrollTo(0, 0); },
+    S.module = m; try{ sessionStorage.setItem('pc_module', m); history.pushState({ pcm:m }, ''); } catch{} render(); window.scrollTo(0, 0); },
   'hub-home': () => { S.module = null; try{ sessionStorage.removeItem('pc_module'); } catch{} closeModal(); render(); window.scrollTo(0, 0); },
   logout: async () => { if(!await askConfirm('Системээс гарах уу?', 'Гарах')) return;
     try{ await sb.auth.signOut({ scope:'local' }); } catch(e){ console.warn(e); }
@@ -2738,6 +2741,8 @@ function updBulkCount(){ const n = $$('.pick-list input:checked').length; const 
 document.addEventListener('focusin', ev => { if(ev.target.id === 'tp-subj') S.tplFocus = 'subj'; else if(ev.target.id === 'tp-body') S.tplFocus = 'body'; });
 document.addEventListener('wheel', ev => { if(!(ev.ctrlKey || ev.metaKey)) return; const cv = ev.target.closest?.('.org-canvas'); if(!cv) return;
   ev.preventDefault(); const cur = S.orgZ || 1; setOrgZoom(Math.min(2, Math.max(.25, Math.round((cur * (ev.deltaY < 0 ? 1.1 : 1 / 1.1)) * 100) / 100))); }, { passive:false });
+// Браузерын "Буцах" товч: сургалтын системээс үндсэн нүүр рүү
+window.addEventListener('popstate', ev => { if(S.ready && S.module && !(ev.state && ev.state.pcm)){ S.module = null; try{ sessionStorage.removeItem('pc_module'); } catch{} closeModal(); render(); } });
 window.addEventListener('resize', () => { if((S.orgZoom ?? 'fit') === 'fit') applyOrgZoom(); });
 document.addEventListener('input', ev => {
   if(ev.target.dataset.ghf && S.ghf){ S.ghf[ev.target.dataset.ghf] = ev.target.value; const pos = ev.target.selectionStart, k = ev.target.dataset.ghf; render(); const n = document.querySelector(`[data-ghf="${k}"]`); if(n){ n.focus(); try{ n.setSelectionRange(pos, pos); } catch{} } return; }
