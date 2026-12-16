@@ -118,13 +118,24 @@ create or replace function public.rc_path_hid(p text) returns bigint
 language sql immutable as $$ select case when split_part(p, '/', 1) ~ '^[0-9]{1,18}$' then split_part(p, '/', 1)::bigint end $$;
 
 -- Зөвхөн ээлж солилтын эрхтэй хүн сургалтын мэдээллийг харахгүй
+-- (админ, "харах эрхтэй хэрэглэгч", албаны имэйлээр нэвтэрсэн данс хамаарахгүй;
+--  app_viewers хүснэгт эсвэл departments.email багана байхгүй сан дээр ч ажиллана)
 create or replace function public.rc_shift_only() returns boolean
-language sql stable security definer set search_path = public as $$
-  select exists (select 1 from public.rc_members m where m.email = public.rc_email() and m.active and not m.training_access)
-     and not public.is_admin()
-     and public.my_scope() is null
-     and public.my_dept() is null;
-$$;
+language plpgsql stable security definer set search_path = public as $$
+declare me text := public.rc_email(); r boolean;
+begin
+  if not exists (select 1 from public.rc_members m where m.email = me and m.active and not m.training_access) then return false; end if;
+  if public.is_admin() then return false; end if;
+  if to_regclass('public.app_viewers') is not null then
+    execute 'select exists (select 1 from public.app_viewers where email = $1)' into r using me;
+    if r then return false; end if;
+  end if;
+  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'departments' and column_name = 'email') then
+    execute 'select exists (select 1 from public.departments where lower(trim(email)) = $1)' into r using me;
+    if r then return false; end if;
+  end if;
+  return true;
+end $$;
 
 do $$
 declare f text;
