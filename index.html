@@ -544,6 +544,7 @@ span.ob-empty{cursor:default}
 <div id="confirm-root"></div>
 <div id="toasts" aria-live="polite"></div>
 
+<script src="shift.js?v=2026.12.16a"></script>
 <script>
 /* ============================================================
    ТОХИРГОО — Supabase-ийн мэдээллээ энд оруулна.
@@ -557,7 +558,7 @@ const CONFIG = {
 const DEMO = !CONFIG.SUPABASE_URL || !CONFIG.SUPABASE_ANON_KEY;
 const sb = (!DEMO && window.supabase) ? window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY) : null;
 
-const APP_VER = '2026.12.16';
+const APP_VER = '2026.12.16a';
 const TABLES = { news_posts:'news', booking_items:'bitems', training_bookings:'books', departments:'depts', employees:'emps', training_types:'types', trainings:'trs', reminder_log:'logs', org_nodes:'nodes', deleted_trainings:'dels', green_hats:'gh' };
 const S = {
   ready:false, auth:null, user:null, view:'dash',
@@ -761,7 +762,7 @@ async function fetchAll(table){
   return out;
 }
 async function loadAll(){
-  if(DEMO){ S.extra = true; seedDemo(); S.imports = []; S.nodes = []; S.books = []; S.bitems = []; S.biMark = true; S.licLog = []; S.hasProof = true; S.hasPosRule = true; S.hasBook = true; S.news = []; S.hasNews = true; S.hasLicFlag = true; S.dels = []; S.hasDel = true; S.gh = demoGreen(); S.hasGh = true; S.admin = true; S.admins = [{ email:'turbayar125@gmail.com' }]; return; }
+  if(DEMO){ S.extra = true; seedDemo(); S.imports = []; S.nodes = []; S.books = []; S.bitems = []; S.biMark = true; S.licLog = []; S.hasProof = true; S.hasPosRule = true; S.hasBook = true; S.news = []; S.hasNews = true; S.hasLicFlag = true; S.dels = []; S.hasDel = true; S.gh = demoGreen(); S.hasGh = true; S.admin = true; S.admins = [{ email:'turbayar125@gmail.com' }]; await rcInit(); return; }
   const [d,e,t,tr] = await Promise.all(['departments','employees','training_types','trainings'].map(fetchAll));
   const l = await sb.from('reminder_log').select('*').order('sent_at',{ascending:false}).limit(2000);
   const s = await sb.from('settings').select('*').eq('id',1).maybeSingle();
@@ -807,6 +808,7 @@ async function loadAll(){
   const il = await sb.from('import_log').select('id,at,file,by_email,summary,data,undone_at').order('at', { ascending:false }).limit(15);
   S.imports = il.error ? [] : il.data;
   try{ const n = await restorePhotos(); if(n) setTimeout(() => toast(`${n} ажилтны зургийг сэргээлээ`), 600); } catch(e){ console.warn(e); }
+  try{ await rcInit(); } catch(e){ console.warn('rcInit:', e); RC.ready = true; } // Ээлж солилтын эрх
 }
 async function dbInsert(table, rows){
   const arr = Array.isArray(rows) ? rows : [rows]; let out = [];
@@ -1035,6 +1037,8 @@ function render(){
     app.innerHTML = `<div class="login"><div class="spinner" role="status" aria-label="Ачаалж байна"></div></div>`; return;
   }
   if(!S.module){ try{ S.module = sessionStorage.getItem('pc_module') || null; if(S.module && !history.state?.pcm) history.pushState({ pcm:S.module }, ''); } catch{} }
+  if(S.module === 'training' && rcShiftOnly()) S.module = null; // зөвхөн ээлж солилтын эрхтэй хүн сургалтын хэсэгт орохгүй
+  if(S.module === 'shift'){ document.body.classList.remove('ro'); app.innerHTML = viewShift(); return; }
   if(S.module !== 'training'){ document.body.classList.remove('ro'); app.innerHTML = viewHub(); return; }
   const bad = activeCurrent().filter(c => c.status === 'bad').length;
   document.body.classList.toggle('ro', !S.admin);
@@ -1173,7 +1177,7 @@ function viewHub(){
   return `<div class="hub">
     <header class="hub-head"><img src="logo-dark.png" alt="Premium" class="hub-logo"><span class="hub-user">${esc(S.user?.email || (DEMO ? 'Демо горим' : ''))}${DEMO ? '' : `<button class="btn btn-sm" data-act="logout">Гарах</button>`}</span></header>
     <main class="hub-main"><h1>Тавтай морил</h1><p>Орох хэсгээ сонгоно уу</p>
-      <div class="hub-grid">${mod('shift', 'Ээлж солилтын мэдээлэл', 'Ээлжийн хуваарь, солилтын бүртгэл', icShift, true)}${mod('training', 'Сургалтын мэдээлэл', 'Сургалт, эрхийн үнэмлэх, ногоон малгай, албаны бүтэц', icTrain, false)}</div></main></div>`;
+      <div class="hub-grid">${rcHubCard(mod, icShift)}${rcShiftOnly() ? '' : mod('training', 'Сургалтын мэдээлэл', 'Сургалт, эрхийн үнэмлэх, ногоон малгай, албаны бүтэц', icTrain, false)}</div></main></div>`;
 }
 function viewLogin(){
   return `<div class="login"><div class="panel"><div class="panel-body" style="display:flex;flex-direction:column;gap:16px">
@@ -2714,7 +2718,7 @@ const ACT = {
     if(!await askConfirm(all ? `Бүх ${S.emps.length} ажилтан, ${S.trs.length} сургалтын бичлэгийг устгах уу? (Зургууд storage-д үлдэнэ.)` : `Бүх ${S.trs.length} сургалтын бичлэгийг устгах уу? Ажилтан, зураг хэвээр үлдэнэ.`, all ? 'Бүгдийг устгах' : 'Цэвэрлэх')) return;
     if(all && !await askConfirm('Та итгэлтэй байна уу? Сүүлчийн баталгаажуулалт.', 'Тийм, устга')) return;
     a.disabled = true; const r = await run(async () => { await wipeAll(all); return true; }, all ? 'Бүх өгөгдөл цэвэрлэгдлээ' : 'Сургалтын бүртгэл цэвэрлэгдлээ'); a.disabled = false; if(r) render(); },
-  'hub-open': a => { const m = a.dataset.m; if(m === 'shift'){ toast('Ээлж солилтын хэсэг тун удахгүй нэмэгдэнэ'); return; }
+  'hub-open': a => { const m = a.dataset.m; if(m === 'shift') return rcOpen();
     S.module = m; try{ sessionStorage.setItem('pc_module', m); history.pushState({ pcm:m }, ''); } catch{} render(); window.scrollTo(0, 0); },
   'hub-home': () => { S.module = null; try{ sessionStorage.removeItem('pc_module'); } catch{} closeModal(); render(); window.scrollTo(0, 0); },
   logout: async () => { if(!await askConfirm('Системээс гарах уу?', 'Гарах')) return;
@@ -2723,6 +2727,7 @@ const ACT = {
     Object.assign(S, { module:null, ready:false, auth:'login', user:null, admin:false, admins:[], imports:[], depts:[], emps:[], trs:[], types:[], logs:[], view:'dash', org:null });
     closeModal(); document.body.classList.remove('ro'); render(); toast('Системээс гарлаа'); }
 };
+Object.assign(ACT, RC_ACT);
 const ADMIN_ACTS = new Set(['type-clean','lic-add','lic-edit','lic-renew','lic-send','lic-prev','news-new','news-edit','news-del','lic-types','bk-new','bk-item','bk-set','bk-rm','bk-cancel','bk-done','bim-apply','bp-apply','undo-imp','wipe-all','new-emp','edit-emp','del-emp','new-tr','edit-tr','renew','del-tr','restore-tr','bulk','bulk-all','send-now','tpl-ins','tpl-reset','del-dept','del-type','pick-photo','imp-apply','del-admin']);
 const denied = () => { toast('Танд засах эрх алга. Админтай холбогдоно уу.','bad'); };
 document.addEventListener('click', ev => { const a = ev.target.closest('[data-act]'); if(!a) return; if(!S.admin && ADMIN_ACTS.has(a.dataset.act)){ ev.preventDefault(); return denied(); } const f = ACT[a.dataset.act]; if(f){ if(a.tagName === 'A') ev.preventDefault(); f(a, ev); } });
@@ -2877,7 +2882,7 @@ const FORMS = {
     await run(async () => { let row = { email:em }; if(!DEMO){ const { data, error } = await sb.from('app_admins').insert(row).select().single(); if(error) throw error; row = data; } S.admins.push(row); render(); }, 'Админ нэмэгдлээ'); },
   'add-type': async f => { const n = f.name.value.trim(), m = Number(f.months.value)||12; await run(async () => { await dbInsert('training_types', { name:n, validity_months:m }); render(); }, 'Сургалт нэмэгдлээ'); }
 };
-document.addEventListener('submit', ev => { const f = ev.target; if(!f.dataset.form) return; ev.preventDefault(); if(!S.admin && !['login','org-node'].includes(f.dataset.form)) return denied(); FORMS[f.dataset.form]?.(f); });
+document.addEventListener('submit', ev => { const f = ev.target; if(!f.dataset.form) return; ev.preventDefault(); if(f.dataset.form.startsWith('rc-')) return RC_FORMS[f.dataset.form]?.(f); if(!S.admin && !['login','org-node'].includes(f.dataset.form)) return denied(); FORMS[f.dataset.form]?.(f); });
 
 /* ---------- boot ---------- */
 async function start(){
