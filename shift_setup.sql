@@ -317,13 +317,16 @@ create table if not exists public.rc_handover_items (
   handover_id bigint not null references public.rc_handovers(id) on delete restrict,
   seq         int not null,
   text        text not null,
-  status      text not null default 'open' check (status in ('open','closed')),
+  status      text not null default 'open',
   created_at  timestamptz not null default now(),
   created_by  text,
   updated_at  timestamptz,
   updated_by  text,
   unique (handover_id, seq)
 );
+-- open = Нээлттэй (улаан), doing = Хийгдэж байна (шар), closed = Хаагдсан (ногоон)
+alter table public.rc_handover_items drop constraint if exists rc_handover_items_status_check;
+alter table public.rc_handover_items add constraint rc_handover_items_status_check check (status in ('open','doing','closed'));
 create or replace function public.rc_ho_participant(hid bigint) returns boolean
 language sql stable security definer set search_path = public as $$
   select public.rc_is_lead() or public.rc_is_sender(hid) or public.rc_is_recipient(hid);
@@ -366,7 +369,7 @@ begin
     end if;
   else
     if new.status is distinct from old.status then
-      insert into public.rc_handover_log (handover_id, action, note) values (new.handover_id, 'item', code || ' → ' || case new.status when 'closed' then 'Хаагдсан' else 'Нээлттэй' end);
+      insert into public.rc_handover_log (handover_id, action, note) values (new.handover_id, 'item', code || ' → ' || case new.status when 'closed' then 'Хаагдсан' when 'doing' then 'Хийгдэж байна' else 'Нээлттэй' end);
     end if;
     if new.text is distinct from old.text then
       insert into public.rc_handover_log (handover_id, action, note) values (new.handover_id, 'item', code || ' засварлав: ' || new.text || ' (өмнө: ' || old.text || ')');
