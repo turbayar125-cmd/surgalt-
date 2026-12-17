@@ -130,6 +130,15 @@ RCI.tasks = RCI.task;
 .rc-ivh .btn-link{text-align:left;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rc-ivh small{font-size:11.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:820px){.rc-iv .rc-itr{grid-template-columns:64px minmax(0,1fr) 150px}.rc-iv .rc-itr>span:nth-child(3),.rc-iv .rc-itr>span:nth-child(4){grid-column:2/4}.rc-iv .rc-ith{display:none}}
+.rc-rp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.rc-rp-i{display:flex;flex-direction:column;align-items:center;gap:2px;border:1px solid var(--line);border-radius:12px;padding:10px 6px;cursor:pointer;background:var(--surface);position:relative}
+.rc-rp-i:hover{border-color:var(--faint)}
+.rc-rp-i input{position:absolute;opacity:0;pointer-events:none}
+.rc-rp-i b{font-size:22px;line-height:1.1}
+.rc-rp-i small{color:var(--muted);font-size:12px;text-align:center}
+.rc-rp-i:has(input:checked){border-color:var(--accent);background:var(--accent-soft);box-shadow:0 0 0 2px var(--accent-soft)}
+.rc-rp-i:has(input:checked) b{color:var(--accent)}
+.rc-rp-i:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:1px}
 .rc-pp{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;max-height:340px;overflow:auto;padding:2px}
 .rc-pp-i{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px 10px;cursor:pointer;background:var(--surface);min-height:56px}
 .rc-pp-i:hover{border-color:var(--faint)}
@@ -472,15 +481,28 @@ function rcToOptions(kind, withMe){
   const only = rcMyDeptOnly(), mine = rcEmail();
   const act = RC.members.filter(m => m.active && (only == null || rcLc(m.dept) === only));
   if(kind === 'roster'){
-    const seen = new Map();
-    for(const m of act) if(m.roster){ const k = (m.dept || '') + '|' + m.roster; if(!seen.has(k)) seen.set(k, (m.dept ? m.dept + ' · ' : '') + 'Roster ' + m.roster); }
-    return [...seen].sort((a, b) => a[1].localeCompare(b[1], 'mn'));
+    const ds = [...new Set(act.map(m => m.dept).filter(Boolean))].sort();
+    return ds.flatMap(d => RC_ROSTERS.map(r => [d + '|' + r, d + ' · Roster ' + r]));
   }
   if(kind === 'dept') return [...new Set(act.map(m => m.dept).filter(Boolean))].sort().map(d => [d, d + ' алба']);
   return act.filter(m => withMe || m.email !== mine).sort((a, b) => (b.email === mine) - (a.email === mine) || a.full_name.localeCompare(b.full_name, 'mn'))
     .map(m => [m.email, (m.email === mine ? 'Би өөрөө — ' : '') + m.full_name + (m.dept || m.roster ? ' — ' + [m.dept, m.roster ? 'Roster ' + m.roster : ''].filter(Boolean).join(' · ') : '')]);
 }
+const RC_ROSTERS = ['A', 'B', 'C', 'C1'];
+const rcRosterN = (d, r) => RC.members.filter(m => m.active && rcLc(m.dept) === rcLc(d) && rcLc(m.roster) === rcLc(r)).length;
+// Ээлж сонгох: A, B, C, C1 (ахлах бол алба сонгоно)
+function rcRosterPick(def){
+  const opts = rcToOptions('roster');
+  const ds = [...new Set(opts.map(o => o[0].split('|')[0]))];
+  if(!ds.length) return null;
+  let [dd, dr] = String(def || '').split('|');
+  if(!ds.includes(dd)) dd = ds.includes(RC.me?.dept) ? RC.me.dept : ds[0];
+  const sel = ds.length > 1 ? `<select class="inp" data-rcrdept aria-label="Алба" style="margin-bottom:8px;max-width:240px">${ds.map(d => `<option value="${esc(d)}" ${d === dd ? 'selected' : ''}>${esc(d)} алба</option>`).join('')}</select>` : `<p class="note" style="margin:0 0 6px">${esc(dd)} албаны ээлж</p>`;
+  return `${sel}<div class="rc-rp" role="radiogroup" aria-label="Ээлж">${RC_ROSTERS.map((r, i) => { const n = rcRosterN(dd, r), mine = rcLc(RC.me?.roster) === rcLc(r) && rcLc(RC.me?.dept) === rcLc(dd);
+    return `<label class="rc-rp-i"><input type="radio" name="to_value" value="${esc(dd + '|' + r)}" data-r="${r}" ${r === dr ? 'checked' : ''} ${i === 0 ? 'required' : ''}><b>${r}</b><small data-rcrn>${n} хүн${mine ? ' · миний ээлж' : ''}</small></label>`; }).join('')}</div>`;
+}
 function rcToSelect(kind, def, withMe){
+  if(kind === 'roster'){ const h = rcRosterPick(def); if(h) return h; }
   const opts = rcToOptions(kind, withMe);
   if(!opts.length){
     const d = RC.me?.dept, only = rcMyDeptOnly() != null;
@@ -956,7 +978,7 @@ function rcMemForm(m){
     <div class="field"><label for="rm-email">Имэйл (нэвтрэх)</label><input class="inp" id="rm-email" name="email" type="email" required value="${esc(m.email || '')}" ${isNew ? '' : 'readonly'}></div>
     <div class="field"><label for="rm-name">Овог нэр</label><input class="inp" id="rm-name" name="full_name" required value="${esc(m.full_name || '')}"></div>
     <div class="grid2"><div class="field"><label for="rm-dept">Алба</label><input class="inp" id="rm-dept" name="dept" list="rm-depts" value="${esc(m.dept || '')}" placeholder="BP, CP, MT…"><datalist id="rm-depts">${rcDeptList().map(d => `<option value="${esc(d)}">`).join('')}</datalist></div>
-      <div class="field"><label for="rm-roster">Ээлж (Roster)</label><input class="inp" id="rm-roster" name="roster" value="${esc(m.roster || '')}" placeholder="A, B, C, D"></div></div>
+      <div class="field"><label for="rm-roster">Ээлж (Roster)</label><select class="inp" id="rm-roster" name="roster"><option value="">— Ээлжгүй —</option>${[...new Set([...RC_ROSTERS, ...(m.roster && !RC_ROSTERS.includes(m.roster) ? [m.roster] : [])])].map(r => `<option value="${r}" ${r === m.roster ? 'selected' : ''}>Roster ${r}</option>`).join('')}</select></div></div>
     <div class="field"><label for="rm-role">Эрх</label><select class="inp" id="rm-role" name="role"><option value="member" ${m.role !== 'lead' ? 'selected' : ''}>Ажилтан — өөрт, ээлж, албандаа хамаарахыг харна</option><option value="lead" ${m.role === 'lead' ? 'selected' : ''}>Ахлах — бүх handover-ыг харна</option></select></div>
     <label class="check"><input type="checkbox" name="training_access" ${m.training_access ? 'checked' : ''}> Сургалтын хэсгийг бас харах</label>
     <label class="check"><input type="checkbox" name="active" ${m.active ? 'checked' : ''}> Идэвхтэй (чагтыг авбал нэвтрэх эрх хаагдана, түүх хадгалагдана)</label>
@@ -1173,6 +1195,9 @@ document.addEventListener('change', ev => {
   const t = ev.target;
   if('rcfiles' in t.dataset && t.files?.length){ rcAddFiles([...t.files]); t.value = ''; }
   if('rckind' in t.dataset){ const box = $('#rc-to'); if(box) box.innerHTML = rcToSelect(t.value, null, 'withme' in t.dataset); }
+  if('rcrdept' in t.dataset){ const box = t.parentElement; box.querySelectorAll('.rc-rp input').forEach(r => { r.value = t.value + '|' + r.dataset.r;
+      const n = rcRosterN(t.value, r.dataset.r), mine = rcLc(RC.me?.roster) === rcLc(r.dataset.r) && rcLc(RC.me?.dept) === rcLc(t.value);
+      r.parentElement.querySelector('[data-rcrn]').textContent = n + ' хүн' + (mine ? ' · миний ээлж' : ''); }); }
   if('rcaud' in t.dataset){ const box = $('#rc-aud'); if(box) box.innerHTML = t.value === 'all' ? '' : rcToSelect(t.value); }
   if(t.dataset.rch && ['kind','from','to'].includes(t.dataset.rch)) rcHistUpd(t);
   if(t.dataset.rcnewit && t.files?.length){ const n = t.dataset.rcnewit, keep = RC.files; RC.files = [...(RC.newIt[n] || [])];
