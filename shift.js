@@ -172,15 +172,20 @@ RCI.tasks = RCI.task;
 .rc-ft{border:1px solid #c9d6ea;background:#fff;color:#1e3a6e;border-radius:999px;padding:4px 12px;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;min-height:30px}
 .rc-ft.on{background:#16324f;color:#fff;border-color:#16324f}
 .rc-itbl{border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.rc-itr{display:grid;grid-template-columns:36px 76px minmax(0,1fr) 150px 40px;gap:8px;align-items:center;padding:6px 10px;border-top:1px solid var(--line-2);font-size:14px;background:var(--surface)}
+.rc-itr{display:grid;grid-template-columns:36px 76px minmax(0,1fr) 170px 40px;gap:8px;align-items:center;padding:6px 10px;border-top:1px solid var(--line-2);font-size:14px;background:var(--surface)}
 .rc-itr:first-child{border-top:0}
 .rc-ith{background:var(--surface-2);font-size:12.5px;font-weight:700;color:var(--muted)}
 .rc-itr.closed .rc-itx{color:var(--muted)}
 .rc-itx small{display:block;font-size:11.5px;color:var(--faint)}
 .rc-itr input[type=checkbox]{width:18px;height:18px;accent-color:#16733f}
 .rc-code{display:inline-block;background:#e6eefb;color:#1e3a6e;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
-.rc-its{font:inherit;font-size:13px;font-weight:600;border-radius:999px;padding:4px 10px;border:1px solid #c9d6ea;background:#eef3fb;color:#1e3a6e;width:100%}
+.rc-its{font:inherit;font-size:13px;font-weight:600;border-radius:999px;padding:4px 10px;border:1px solid #f3b4b4;background:#fde3e3;color:#b91c1c;width:100%}
+.rc-its.doing{background:#fff0cf;border-color:#f0c56b;color:#a15c00}
 .rc-its.closed{background:#dcf3e4;border-color:#9fd9b4;color:#16733f}
+.rc-its option{background:#fff;color:#1f2937}
+.rc-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:0}
+.rc-dot.open{background:#dc2626}.rc-dot.doing{background:#e0a100}.rc-dot.closed{background:#16a34a}
+.rc-itr.doing{background:#fffbf0}
 span.rc-its{display:inline-block;width:auto}
 .rc-ib{border:0;background:none;cursor:pointer;color:var(--muted);width:32px;height:32px;border-radius:6px;display:grid;place-items:center}
 .rc-ib:hover{background:var(--surface-2);color:var(--fg)}
@@ -222,6 +227,7 @@ const rcIsOpen = h => rcSt(h) !== 'completed';                                  
 const rcIsReview = h => rcSt(h) === 'review';
 const rcOverdue = h => rcSt(h) === 'open' && !!h.due_date && h.due_date < todayStr();
 const rcItemsOf = id => RC.items.filter(x => x.handover_id === id).sort((a, b) => a.seq - b.seq);
+const RC_ITS = { open:'Нээлттэй', doing:'Хийгдэж байна', closed:'Хаагдсан' };
 const rcCode = it => 'T-' + String(it.seq).padStart(3, '0');
 const rcHlogOf = id => RC.hlog.filter(l => l.handover_id === id).sort((a, b) => a.at.localeCompare(b.at));
 const rcPending = () => RC.hs.filter(h => rcIsRecipient(h) && rcSt(h) === 'open');  // надад ирсэн, хийх ёстой
@@ -797,16 +803,16 @@ const RCD = {
 };
 function rcItemsHtml(h, canEdit){
   const all = rcItemsOf(h.id), f = RC.itF, list = all.filter(x => f === 'all' || x.status === f);
-  const nO = all.filter(x => x.status === 'open').length, nC = all.length - nO;
+  const nO = all.filter(x => x.status === 'open').length, nD = all.filter(x => x.status === 'doing').length, nC = all.filter(x => x.status === 'closed').length;
   const tab = (v, l) => `<button type="button" class="rc-ft ${f === v ? 'on' : ''}" data-act="rc-itf" data-v="${v}" data-h="${h.id}">${l}</button>`;
-  return `<div class="rc-sh">${RCD.list}<b>Үргэлжлүүлэх ажил</b><span class="rc-fts">${tab('all', `Бүгд (${all.length})`)}${tab('open', `○ Нээлттэй (${nO})`)}${tab('closed', `✓ Хаагдсан (${nC})`)}</span></div>
+  return `<div class="rc-sh">${RCD.list}<b>Үргэлжлүүлэх ажил</b><span class="rc-fts">${tab('all', `Бүгд (${all.length})`)}${tab('open', `<i class="rc-dot open"></i>Нээлттэй (${nO})`)}${tab('doing', `<i class="rc-dot doing"></i>Хийгдэж байна (${nD})`)}${tab('closed', `<i class="rc-dot closed"></i>Хаагдсан (${nC})`)}</span></div>
     <div class="rc-itbl" role="table">
       <div class="rc-itr rc-ith" role="row"><span></span><span>ID</span><span>Үргэлжлүүлэх ажил</span><span>Төлөв</span><span></span></div>
-      ${list.map(it => `<div class="rc-itr ${it.status === 'closed' ? 'closed' : ''}" role="row">
+      ${list.map(it => `<div class="rc-itr ${it.status}" role="row">
         <span><input type="checkbox" ${it.status === 'closed' ? 'checked' : ''} ${canEdit ? '' : 'disabled'} data-rcit="${it.id}" aria-label="${rcCode(it)} хаагдсан"></span>
         <span><span class="rc-code">${rcCode(it)}</span></span>
         <span class="rc-itx">${esc(it.text)}${it.updated_by ? `<small>${esc(it.updated_by)} · ${rcTime(it.updated_at)}</small>` : ''}</span>
-        <span>${canEdit ? `<select class="rc-its ${it.status}" data-rcits="${it.id}" aria-label="${rcCode(it)} төлөв"><option value="open" ${it.status === 'open' ? 'selected' : ''}>Нээлттэй</option><option value="closed" ${it.status === 'closed' ? 'selected' : ''}>Хаагдсан</option></select>` : `<span class="rc-its ${it.status}">${it.status === 'closed' ? 'Хаагдсан' : 'Нээлттэй'}</span>`}</span>
+        <span>${canEdit ? `<select class="rc-its ${it.status}" data-rcits="${it.id}" aria-label="${rcCode(it)} төлөв">${['open','doing','closed'].map(v => `<option value="${v}" ${it.status === v ? 'selected' : ''}>${RC_ITS[v]}</option>`).join('')}</select>` : `<span class="rc-its ${it.status}">${RC_ITS[it.status]}</span>`}</span>
         <span>${canEdit ? `<button type="button" class="rc-ib" data-act="rc-it-edit" data-id="${it.id}" aria-label="${rcCode(it)} засах">${RCD.pen}</button>` : ''}</span></div>`).join('') || `<div class="rc-itr"><span></span><span></span><span class="muted">${all.length ? 'Тохирох мөр алга.' : 'Мөр алга.'}</span><span></span><span></span></div>`}
     </div>
     ${canEdit ? `<button type="button" class="rc-addrow" data-act="rc-it-add" data-h="${h.id}">+ Мөр нэмэх</button>` : ''}`;
@@ -1040,7 +1046,7 @@ async function rcItemSave(hid, id, patch){
     const i = RC.items.findIndex(x => x.id === r.data.id); if(i >= 0) RC.items[i] = r.data; else RC.items.push(r.data);
     const l = await sb.from('rc_handover_log').select('*').eq('handover_id', hid); if(!l.error) RC.hlog = [...RC.hlog.filter(x => x.handover_id !== hid), ...l.data];
     return true;
-  }, id ? (patch.status ? (patch.status === 'closed' ? 'Хаагдсан' : 'Нээлттэй') : 'Засварлагдлаа') : 'Мөр нэмэгдлээ');
+  }, id ? (patch.status ? RC_ITS[patch.status] : 'Засварлагдлаа') : 'Мөр нэмэгдлээ');
   const h = RC.hs.find(x => x.id === hid); if(h && $('#modal-root .m-body')) { $('#modal-root .m-body').innerHTML = rcDetailBody(h); rcFillUrls(); }
   return ok;
 }
