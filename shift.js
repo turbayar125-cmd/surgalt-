@@ -389,7 +389,7 @@ function rcHome(){
   <div class="rc-2">
     <section class="rc-box"><h2>${RCI.in} Надад ирсэн ажил <small>— хийгээд хаах хүсэлт илгээнэ</small></h2>
       <div class="rc-3">${n(cnt(hIn, tIn, 'open'), 'Хийх ёстой', 'me', 'open', ...R, true)}${n(cnt(hIn, tIn, 'review'), 'Хаах хүсэлт илгээсэн', 'me', 'review', ...A)}${n(cnt(hIn, tIn, 'done'), 'Completed', 'me', 'closed', ...G)}</div></section>
-    <section class="rc-box"><h2>${RCI.out} Миний даалгасан ажил <small>— шалгаад хаана</small></h2>
+    <section class="rc-box"><h2>${RCI.out} ${first ? first + ' даалгасан ажил' : 'Миний даалгасан ажил'} <small>— шалгаад хаана</small></h2>
       <div class="rc-3">${n(cnt(hBy, tBy, 'open'), 'Хийгдэж байна', 'by', 'open', ...R)}${n(cnt(hBy, tBy, 'review'), 'Батлах хүсэлт', 'by', 'review', ...A, true)}${n(cnt(hBy, tBy, 'done'), 'Completed', 'by', 'closed', ...G)}</div></section>
   </div>
   <section class="rc-box"><h2>Анхаарах шаардлагатай <small>${todo.length ? todo.length + ' ажил' : ''}</small>${todo.length > 6 ? '<button class="btn btn-sm" style="margin-left:auto" data-act="rc-go" data-scope="mine" data-st="open">Бүгдийг харах</button>' : ''}</h2>
