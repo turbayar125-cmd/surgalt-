@@ -262,7 +262,7 @@ const rcHead = (title, sub, actions = '') => `<div class="page-head"><div><h1>${
 
 function rcHome(){
   const me = RC.me, pend = rcPending(), done = rcDoneForMe(), sentOpen = RC.hs.filter(h => rcIsMine(h) && rcSt(h) === 'open'), mine = rcMyTasks(), unread = rcUnreadPosts();
-  const first = me ? esc(me.full_name.split(/\s+/).slice(-1)[0]) : '';
+  const first = me ? esc(me.full_name.trim().split(/\s+/)[0]) : ''; // нэр: «First Last» — эхний үг
   const mi = (v, t, sub, c, ic) => `<button class="rc-mi" style="--c:${c}" data-act="rc-nav" data-v="${v}">${ic}<span><b>${t}</b><small>${sub}</small></span></button>`;
   const st = (n, l, v, c, f) => `<button class="rc-stat" style="--c:${c}" data-act="rc-nav" data-v="${v}" ${f ? `data-f="${f}"` : ''}><b>${n}</b><span>${l}</span></button>`;
   return `<div class="rc-hero"><h1>Тавтай морил${first ? ', ' + first : ''}!</h1><span>Different shifts. One team. · Өөр ээлж, нэг баг.</span></div>
@@ -311,7 +311,13 @@ function rcToOptions(kind, withMe){
 }
 function rcToSelect(kind, def, withMe){
   const opts = rcToOptions(kind, withMe);
-  if(!opts.length) return `<p class="note">${kind === 'person' ? 'Өөр хэрэглэгч бүртгэгдээгүй байна.' : 'Хэрэглэгчдийн жагсаалтад ' + (kind === 'roster' ? 'ээлж' : 'алба') + ' бүртгэгдээгүй байна.'} Админд хандана уу.</p>`;
+  if(!opts.length){
+    const d = RC.me?.dept, only = rcMyDeptOnly() != null;
+    const why = only && !d ? 'Таны алба тохируулагдаагүй байна — Хэрэглэгчид хэсэгт таны «Алба»-г бөглөнө.'
+      : only ? `«${esc(d)}» албанд ${kind === 'person' ? 'өөр хэрэглэгч' : kind === 'roster' ? 'ээлж бүхий хэрэглэгч' : 'хэрэглэгч'} бүртгэгдээгүй байна. Handover зөвхөн өөрийн албан дотор явна.`
+      : (kind === 'person' ? 'Өөр хэрэглэгч бүртгэгдээгүй байна.' : 'Хэрэглэгчдийн жагсаалтад ' + (kind === 'roster' ? 'ээлж' : 'алба') + ' бүртгэгдээгүй байна.');
+    return `<p class="note" style="color:var(--bad)">${why} Админд хандана уу.</p>`;
+  }
   def = def ?? (kind === 'dept' ? RC.me?.dept : '');
   return `<select class="inp" name="to_value" id="rc-to-v" required aria-label="Хүлээн авагч"><option value="">— Сонгоно уу —</option>${opts.map(([v, l]) => `<option value="${esc(v)}" ${v === def ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
 }
