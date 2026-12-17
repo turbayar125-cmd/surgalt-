@@ -132,12 +132,18 @@ RCI.tasks = RCI.task;
 @media (max-width:820px){.rc-iv .rc-itr{grid-template-columns:64px minmax(0,1fr) 150px}.rc-iv .rc-itr>span:nth-child(3),.rc-iv .rc-itr>span:nth-child(4){grid-column:2/4}.rc-iv .rc-ith{display:none}}
 .rc-sec{font-size:15px;margin:18px 0 8px;display:flex;gap:6px;align-items:baseline}
 .rc-sec:first-of-type{margin-top:6px}
-.rc-2col{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
-.rc-2col>section{min-width:0}
+.rc-2col{display:grid;grid-template-columns:1fr 1fr;gap:0;align-items:stretch}
+.rc-2col>section{min-width:0;display:flex;flex-direction:column;padding-right:18px}
+.rc-2col>section+section{border-left:2px solid var(--line);padding:0 0 0 18px}
+.rc-2col>section>.rc-list,.rc-2col>section>.panel{flex:1;overflow-y:auto;max-height:calc(100vh - 320px);min-height:200px;padding:2px 6px 8px 2px;scrollbar-gutter:stable}
 .rc-2col .rc-sec{margin-top:6px}
 .rc-2col .rc-row{grid-template-columns:minmax(0,1fr)}
 .rc-2col .rc-row>span:last-child{justify-content:flex-start;flex-wrap:wrap}
-@media (max-width:900px){.rc-2col{grid-template-columns:1fr}}
+@media (max-width:900px){.rc-2col{grid-template-columns:1fr}.rc-2col>section{padding:0}.rc-2col>section+section{border-left:0;border-top:2px solid var(--line);padding:8px 0 0;margin-top:14px}.rc-2col>section>.rc-list,.rc-2col>section>.panel{max-height:none;min-height:0;overflow:visible}}
+.rc-ppw.picked .search,.rc-ppw.picked .rc-pp-i:not(:has(input:checked)){display:none}
+.rc-ppw.picked .rc-pp{max-height:none;grid-template-columns:minmax(0,340px)}
+.rc-ppw:not(.picked) .rc-pp-chg{display:none}
+.rc-pp-chg{margin-top:8px}
 .rc-rp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .rc-rp-i{display:flex;flex-direction:column;align-items:center;gap:2px;border:1px solid var(--line);border-radius:12px;padding:10px 6px;cursor:pointer;background:var(--surface);position:relative}
 .rc-rp-i:hover{border-color:var(--faint)}
@@ -532,7 +538,8 @@ function rcToSelect(kind, def, withMe){
       pic = `<span class="rc-pp-ic">${kind === 'dept' ? RCI.members : RCI.ho}</span>`; sub = n + ' хүн'; }
     return `<label class="rc-pp-i" data-q="${esc(rcLc(l + ' ' + sub))}"><input type="radio" name="to_value" value="${esc(v)}" ${v === def ? 'checked' : ''} ${i === 0 ? 'required' : ''}>${pic}<span class="rc-pp-t"><b>${esc(l)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span></label>`;
   };
-  return `${kind === 'person' && opts.length > 8 ? '<input class="inp search" type="search" placeholder="Нэрээр хайх…" data-rcpp aria-label="Хүн хайх" style="margin-bottom:8px">' : ''}<div class="rc-pp" role="radiogroup" aria-label="Хүлээн авагч">${opts.map(card).join('')}</div>`;
+  const picked = opts.some(o => o[0] === def);
+  return `<div class="rc-ppw${picked ? ' picked' : ''}">${kind === 'person' && opts.length > 8 ? '<input class="inp search" type="search" placeholder="Нэрээр хайх…" data-rcpp aria-label="Хүн хайх" style="margin-bottom:8px">' : ''}<div class="rc-pp" role="radiogroup" aria-label="Хүлээн авагч">${opts.map(card).join('')}</div>${opts.length > 1 ? `<button type="button" class="btn btn-sm rc-pp-chg" data-act="rc-pp-chg">${RCD.re} Өөр ${kind === 'person' ? 'хүн' : 'алба'} сонгох</button>` : ''}</div>`;
 }
 // Хэрэглэгчийн профайл: сургалтын системийн ажилтны зураг, албан тушаалтай нэгтгэнэ (имэйл, эсвэл нэрээр)
 function rcProf(m){
@@ -1053,6 +1060,7 @@ function rcItemAlert(){
 }
 const RC_VIEWS = { home:rcHome, items:rcItemsView, new:rcNew, in:rcIn, out:rcOut, tasks:rcTasks, board:rcBoard, hist:rcHist, members:rcMembers };
 const RC_ACT = {
+  'rc-pp-chg': a => { const w = a.closest('.rc-ppw'); if(!w) return; w.classList.remove('picked'); const q = w.querySelector('[data-rcpp]'); (q || w.querySelector('input:checked'))?.focus(); },
   'rc-nav': async a => { const v = a.dataset.v; if(a.dataset.f){ if(v === 'in') RC.inF = a.dataset.f; if(v === 'out') RC.outF = a.dataset.f; } if(RC.view === 'new' && v !== 'new' && RC.files.length && !await askConfirm('Сонгосон файлууд хадгалагдахгүй. Энэ хуудаснаас гарах уу?', 'Гарах')) return; if(!(v === 'new' && RC.view === 'new')){ RC.files = []; RC.newIt = {}; } RC.view = v; render(); window.scrollTo(0, 0); },
   'rc-refresh': async a => { a.disabled = true; await rcRefresh(); toast('Шинэчлэгдлээ'); },
   'rc-open': a => rcShow(Number(a.dataset.id)),
@@ -1215,6 +1223,7 @@ document.addEventListener('change', ev => {
   if('rcsubjr' in t.dataset){ const sj = $('#rc-subj'); if(sj){ const base = sj.value.replace(/\s*—\s*Roster\s+\S+\s*$/i, '').trim() || 'Ээлж хүлээлцэх'; sj.value = base + ' — Roster ' + t.value; } }
   if('rcshift' in t.dataset && t.value){ const due = $('#rc-due'); if(due && due.dataset.rcdue === 'auto'){ const v = addDays(t.value, RC_DUE_DAYS); due.value = v < todayStr() ? todayStr() : v; } }
   if('rcdue' in t.dataset){ t.dataset.rcdue = 'manual'; const hh = $('#rc-due-h'); if(hh) hh.textContent = 'Гараар өөрчилсөн'; }
+  if(t.name === 'to_value' && t.closest('.rc-ppw')){ const w = t.closest('.rc-ppw'); w.classList.add('picked'); const q = w.querySelector('[data-rcpp]'); if(q && q.value){ q.value = ''; w.querySelectorAll('.rc-pp-i').forEach(l => { l.hidden = false; }); } }
   if('rcrdept' in t.dataset){ const box = t.parentElement; box.querySelectorAll('.rc-rp input').forEach(r => { r.value = t.value + '|' + r.dataset.r;
       const n = rcRosterN(t.value, r.dataset.r), mine = rcLc(RC.me?.roster) === rcLc(r.dataset.r) && rcLc(RC.me?.dept) === rcLc(t.value);
       r.parentElement.querySelector('[data-rcrn]').textContent = n + ' хүн' + (mine ? ' · миний ээлж' : ''); }); }
