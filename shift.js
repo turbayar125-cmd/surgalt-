@@ -132,12 +132,14 @@ RCI.tasks = RCI.task;
 @media (max-width:820px){.rc-iv .rc-itr{grid-template-columns:64px minmax(0,1fr) 150px}.rc-iv .rc-itr>span:nth-child(3),.rc-iv .rc-itr>span:nth-child(4){grid-column:2/4}.rc-iv .rc-ith{display:none}}
 .rc-sec{font-size:15px;margin:18px 0 8px;display:flex;gap:6px;align-items:baseline}
 .rc-sec:first-of-type{margin-top:6px}
-.rc-2col{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
-.rc-2col>section{min-width:0}
+.rc-2col{display:grid;grid-template-columns:1fr 1fr;gap:0;align-items:stretch}
+.rc-2col>section{min-width:0;display:flex;flex-direction:column;padding-right:18px}
+.rc-2col>section+section{border-left:2px solid var(--line);padding:0 0 0 18px}
+.rc-2col>section>.rc-list,.rc-2col>section>.panel{flex:1;overflow-y:auto;max-height:calc(100vh - 320px);min-height:200px;padding:2px 6px 8px 2px;scrollbar-gutter:stable}
 .rc-2col .rc-sec{margin-top:6px}
 .rc-2col .rc-row{grid-template-columns:minmax(0,1fr)}
 .rc-2col .rc-row>span:last-child{justify-content:flex-start;flex-wrap:wrap}
-@media (max-width:900px){.rc-2col{grid-template-columns:1fr}}
+@media (max-width:900px){.rc-2col{grid-template-columns:1fr}.rc-2col>section{padding:0}.rc-2col>section+section{border-left:0;border-top:2px solid var(--line);padding:8px 0 0;margin-top:14px}.rc-2col>section>.rc-list,.rc-2col>section>.panel{max-height:none;min-height:0;overflow:visible}}
 .rc-rp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .rc-rp-i{display:flex;flex-direction:column;align-items:center;gap:2px;border:1px solid var(--line);border-radius:12px;padding:10px 6px;cursor:pointer;background:var(--surface);position:relative}
 .rc-rp-i:hover{border-color:var(--faint)}
