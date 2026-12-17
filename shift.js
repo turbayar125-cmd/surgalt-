@@ -16,7 +16,7 @@ const RC_EXT_MIME = { pdf:'application/pdf', txt:'text/plain', doc:'application/
   gif:'image/gif', heic:'image/heic', heif:'image/heif', mp4:'video/mp4', mov:'video/quicktime', webm:'video/webm', '3gp':'video/3gpp' };
 
 const RC = { ready:false, ok:false, missing:false, me:null, members:[], hs:[], atts:[], acks:[], tasks:[], tlog:[], posts:[], pfiles:[],
-  hasTasks:true, hasBoard:true, hlog:[], cfiles:[], items:[], itF:'all', inF:'open', outF:'open', view:'home', files:[], inAll:false, tf:{ scope:'mine', st:'open' }, bArch:false,
+  hasTasks:true, hasBoard:true, hlog:[], cfiles:[], items:[], ifiles:[], itF:'all', inF:'open', outF:'open', view:'home', files:[], inAll:false, tf:{ scope:'mine', st:'open' }, bArch:false,
   hf:{ q:'', kind:'all', from:'', to:'' }, urls:{}, loadedAt:0, loading:false, demoId:100 };
 const RC_TST = { new:'Open', doing:'Open · Хийгдэж байна', review:'Хаах хүсэлт', done:'Completed', cancelled:'Цуцалсан' };
 const RC_TCH = { new:'chip-bad', doing:'chip-bad', review:'chip-warn', done:'chip-ok', cancelled:'chip-none' };
@@ -172,7 +172,7 @@ RCI.tasks = RCI.task;
 .rc-ft{border:1px solid #c9d6ea;background:#fff;color:#1e3a6e;border-radius:999px;padding:4px 12px;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;min-height:30px}
 .rc-ft.on{background:#16324f;color:#fff;border-color:#16324f}
 .rc-itbl{border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.rc-itr{display:grid;grid-template-columns:36px 76px minmax(0,1fr) 170px 40px;gap:8px;align-items:center;padding:6px 10px;border-top:1px solid var(--line-2);font-size:14px;background:var(--surface)}
+.rc-itr{display:grid;grid-template-columns:36px 76px minmax(0,1fr) 170px 72px;gap:8px;align-items:center;padding:6px 10px;border-top:1px solid var(--line-2);font-size:14px;background:var(--surface)}
 .rc-itr:first-child{border-top:0}
 .rc-ith{background:var(--surface-2);font-size:12.5px;font-weight:700;color:var(--muted)}
 .rc-itr.closed .rc-itx{color:var(--muted)}
@@ -189,6 +189,14 @@ RCI.tasks = RCI.task;
 span.rc-its{display:inline-block;width:auto}
 .rc-ib{border:0;background:none;cursor:pointer;color:var(--muted);width:32px;height:32px;border-radius:6px;display:grid;place-items:center}
 .rc-ib:hover{background:var(--surface-2);color:var(--fg)}
+.rc-itb{display:flex;gap:2px;justify-content:flex-end}
+.rc-itf{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.rc-itf a{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;background:var(--surface);text-decoration:none;color:inherit;font-size:12px;max-width:200px}
+.rc-itf a.img{padding:0;overflow:hidden;width:56px;height:56px}
+.rc-itf a.img img{width:100%;height:100%;object-fit:cover;display:block;background:var(--surface-2)}
+.rc-itf a.doc{padding:4px 8px}
+.rc-itf a.doc span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rc-itf .up{font-size:12px;color:var(--muted);align-self:center}
 .rc-addrow{width:100%;border:1.5px dashed #9db6dd;background:#f6f9fe;color:#1e4f9c;border-radius:10px;padding:8px;font:inherit;font-weight:600;cursor:pointer;min-height:40px}
 .rc-addrow:hover{background:#eaf1fc}
 .rc-irows{display:flex;flex-direction:column;gap:6px}
@@ -201,7 +209,7 @@ span.rc-its{display:inline-block;width:auto}
 .rc-bar{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:12px;position:sticky;bottom:-1px;background:var(--surface)}
 .rc-bar .btn{min-height:42px}
 .rc-bad-o{color:var(--bad);border-color:var(--bad)}
-@media (max-width:620px){.rc-itr{grid-template-columns:28px 60px minmax(0,1fr) 40px;}.rc-itr>span:nth-child(4){grid-column:2/4}.rc-ith>span:nth-child(4){display:none}}
+@media (max-width:620px){.rc-itr{grid-template-columns:28px 60px minmax(0,1fr) 72px;}.rc-itr>span:nth-child(4){grid-column:2/4}.rc-ith>span:nth-child(4){display:none}}
 @media (max-width:620px){.rc-box h2 small{display:none}.rc-top{padding:18px}.rc-top h1{font-size:20px}}
 `;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
@@ -228,6 +236,14 @@ const rcIsReview = h => rcSt(h) === 'review';
 const rcOverdue = h => rcSt(h) === 'open' && !!h.due_date && h.due_date < todayStr();
 const rcItemsOf = id => RC.items.filter(x => x.handover_id === id).sort((a, b) => a.seq - b.seq);
 const RC_ITS = { open:'Нээлттэй', doing:'Хийгдэж байна', closed:'Хаагдсан' };
+const rcIfilesOf = id => RC.ifiles.filter(f => f.item_id === id);
+function rcItemFilesHtml(id){
+  const fs = rcIfilesOf(id), up = RC.itUp === id ? '<span class="up">Байршуулж байна…</span>' : '';
+  if(!fs.length && !up) return '';
+  return `<span class="rc-itf">${fs.map(f => rcKind(f.mime || '') === 'img'
+    ? `<a class="img" href="#" target="_blank" rel="noopener" data-rc-href="${esc(f.path)}" data-name="${esc(f.name)}" title="${esc(f.name)}"><img alt="${esc(f.name)}" data-rc-src="${esc(f.path)}"></a>`
+    : `<a class="doc" href="#" target="_blank" rel="noopener" data-rc-href="${esc(f.path)}" data-name="${esc(f.name)}" title="${esc(f.name)} · ${rcSize(f.size)}">${RCI.file}<span>${esc(f.name)}</span></a>`).join('')}${up}</span>`;
+}
 const rcCode = it => 'T-' + String(it.seq).padStart(3, '0');
 const rcHlogOf = id => RC.hlog.filter(l => l.handover_id === id).sort((a, b) => a.at.localeCompare(b.at));
 const rcPending = () => RC.hs.filter(h => rcIsRecipient(h) && rcSt(h) === 'open');  // надад ирсэн, хийх ёстой
@@ -245,7 +261,7 @@ const rcKind = m => m.startsWith('image/') ? 'img' : m.startsWith('video/') ? 'v
 /* ---------- ачаалах ---------- */
 // loadAll() дуусахад дуудагдана: хэрэглэгч ээлж солилтын эрхтэй эсэхийг тогтооно
 async function rcInit(){
-  Object.assign(RC, { ready:false, ok:false, missing:false, me:null, members:[], hs:[], atts:[], acks:[], tasks:[], tlog:[], posts:[], pfiles:[], hlog:[], cfiles:[], items:[], view:'home', files:[], urls:{}, loadedAt:0, loading:false });
+  Object.assign(RC, { ready:false, ok:false, missing:false, me:null, members:[], hs:[], atts:[], acks:[], tasks:[], tlog:[], posts:[], pfiles:[], hlog:[], cfiles:[], items:[], ifiles:[], view:'home', files:[], urls:{}, loadedAt:0, loading:false });
   if(DEMO){ rcSeedDemo(); RC.ok = RC.ready = true; return; }
   const r = await sb.from('rc_members').select('*').eq('email', rcEmail()).maybeSingle();
   if(r.error){ console.warn('rc_members:', r.error.message); RC.missing = true; RC.ready = true; return; }
@@ -264,7 +280,7 @@ async function rcLoad(){
     sb.from('rc_handovers').select('*').order('created_at', { ascending:false }).limit(2000)
   ]);
   if(m.error) throw m.error; if(h.error) throw h.error;
-  const ids = h.data.map(x => x.id), atts = [], acks = [], hlog = [], cfiles = [], items = [];
+  const ids = h.data.map(x => x.id), atts = [], acks = [], hlog = [], cfiles = [], items = [], ifiles = [];
   for(let i = 0; i < ids.length; i += 200){
     const sl = ids.slice(i, i + 200);
     const [a, k] = await Promise.all([sb.from('rc_attachments').select('*').in('handover_id', sl), sb.from('rc_acks').select('*').in('handover_id', sl)]);
@@ -272,6 +288,7 @@ async function rcLoad(){
     const l = await sb.from('rc_handover_log').select('*').in('handover_id', sl); if(!l.error) hlog.push(...l.data); // хуучин санд хүснэгт байхгүй байж болно
     const cf = await sb.from('rc_close_files').select('*').in('handover_id', sl); if(!cf.error) cfiles.push(...cf.data);
     const it = await sb.from('rc_handover_items').select('*').in('handover_id', sl); if(!it.error) items.push(...it.data); else RC.noItems = true;
+    const itf = await sb.from('rc_item_files').select('*').in('handover_id', sl); if(!itf.error) ifiles.push(...itf.data); else RC.noIfiles = true;
   }
   // Task, Board (shift_setup.sql-ийн шинэ хэсэг ажиллаагүй бол нуугдана)
   const missing = e => e && /rc_tasks|rc_posts|rc_task_log|rc_post_files|schema cache|does not exist/i.test(e.message || '');
@@ -284,7 +301,7 @@ async function rcLoad(){
   const tasks = t.data || [], posts = po.data || [], tlog = [], pfiles = [];
   for(let i = 0; i < tasks.length; i += 200){ const r = await sb.from('rc_task_log').select('*').in('task_id', tasks.slice(i, i + 200).map(x => x.id)); if(r.error) throw r.error; tlog.push(...r.data); }
   for(let i = 0; i < posts.length; i += 200){ const r = await sb.from('rc_post_files').select('*').in('post_id', posts.slice(i, i + 200).map(x => x.id)); if(r.error) throw r.error; pfiles.push(...r.data); }
-  Object.assign(RC, { members:m.data, hs:h.data, atts, acks, hlog, cfiles, items, tasks, tlog, posts, pfiles, loadedAt:Date.now() });
+  Object.assign(RC, { members:m.data, hs:h.data, atts, acks, hlog, cfiles, items, ifiles, tasks, tlog, posts, pfiles, loadedAt:Date.now() });
   const me = m.data.find(x => x.email === rcEmail()); if(me) RC.me = me.active ? me : null;
 }
 async function rcRefresh(quiet){
@@ -811,9 +828,9 @@ function rcItemsHtml(h, canEdit){
       ${list.map(it => `<div class="rc-itr ${it.status}" role="row">
         <span><input type="checkbox" ${it.status === 'closed' ? 'checked' : ''} ${canEdit ? '' : 'disabled'} data-rcit="${it.id}" aria-label="${rcCode(it)} хаагдсан"></span>
         <span><span class="rc-code">${rcCode(it)}</span></span>
-        <span class="rc-itx">${esc(it.text)}${it.updated_by ? `<small>${esc(it.updated_by)} · ${rcTime(it.updated_at)}</small>` : ''}</span>
+        <span class="rc-itx">${esc(it.text)}${it.updated_by ? `<small>${esc(it.updated_by)} · ${rcTime(it.updated_at)}</small>` : ''}${rcItemFilesHtml(it.id)}</span>
         <span>${canEdit ? `<select class="rc-its ${it.status}" data-rcits="${it.id}" aria-label="${rcCode(it)} төлөв">${['open','doing','closed'].map(v => `<option value="${v}" ${it.status === v ? 'selected' : ''}>${RC_ITS[v]}</option>`).join('')}</select>` : `<span class="rc-its ${it.status}">${RC_ITS[it.status]}</span>`}</span>
-        <span>${canEdit ? `<button type="button" class="rc-ib" data-act="rc-it-edit" data-id="${it.id}" aria-label="${rcCode(it)} засах">${RCD.pen}</button>` : ''}</span></div>`).join('') || `<div class="rc-itr"><span></span><span></span><span class="muted">${all.length ? 'Тохирох мөр алга.' : 'Мөр алга.'}</span><span></span><span></span></div>`}
+        <span class="rc-itb">${canEdit && !RC.noIfiles ? `<label class="rc-ib" title="Зураг, файл нэмэх" aria-label="${rcCode(it)}: зураг, файл нэмэх">${RCI.clip}<input type="file" multiple accept="${RC_ACCEPT}" data-rcitfile="${it.id}" hidden></label>` : ''}${canEdit ? `<button type="button" class="rc-ib" data-act="rc-it-edit" data-id="${it.id}" aria-label="${rcCode(it)} засах">${RCD.pen}</button>` : ''}</span></div>`).join('') || `<div class="rc-itr"><span></span><span></span><span class="muted">${all.length ? 'Тохирох мөр алга.' : 'Мөр алга.'}</span><span></span><span></span></div>`}
     </div>
     ${canEdit ? `<button type="button" class="rc-addrow" data-act="rc-it-add" data-h="${h.id}">+ Мөр нэмэх</button>` : ''}`;
 }
@@ -1051,6 +1068,23 @@ async function rcItemSave(hid, id, patch){
   return ok;
 }
 
+// Мөрт зураг, файл нэмэх (хаах хүсэлтийн хавсралтыг хөндөхгүй)
+async function rcItemUpload(iid, list){
+  const it = RC.items.find(x => x.id === iid); if(!it) return;
+  const keep = RC.files; RC.files = [];
+  rcAddFiles(list); const chosen = RC.files;
+  if(!chosen.length){ RC.files = keep; return; }
+  RC.itUp = iid; const body = () => { const h = RC.hs.find(x => x.id === it.handover_id); if(h && $('#modal-root .m-body')){ $('#modal-root .m-body').innerHTML = rcDetailBody(h); rcFillUrls(); } };
+  body();
+  let failed = [];
+  try{ failed = await rcUploadAll('i' + iid, 'rc_item_files', 'item_id', iid, RC.ifiles, null, { handover_id:it.handover_id }); }
+  finally { RC.files = keep; RC.itUp = null; }
+  if(!DEMO){ const l = await sb.from('rc_handover_log').select('*').eq('handover_id', it.handover_id); if(!l.error) RC.hlog = [...RC.hlog.filter(x => x.handover_id !== it.handover_id), ...l.data]; }
+  else RC.hlog.push({ id:++RC.demoId, handover_id:it.handover_id, at:new Date().toISOString(), name:RC.me?.full_name, action:'item', note:`${rcCode(it)} файл нэмэв` });
+  body();
+  if(failed.length) rcFailed(failed, 'Мөр'); else toast(`${rcCode(it)}: ${chosen.length} файл нэмэгдлээ`);
+}
+
 /* ---------- оролт ---------- */
 document.addEventListener('change', ev => {
   const t = ev.target;
@@ -1058,6 +1092,7 @@ document.addEventListener('change', ev => {
   if('rckind' in t.dataset){ const box = $('#rc-to'); if(box) box.innerHTML = rcToSelect(t.value, null, 'withme' in t.dataset); }
   if('rcaud' in t.dataset){ const box = $('#rc-aud'); if(box) box.innerHTML = t.value === 'all' ? '' : rcToSelect(t.value); }
   if(t.dataset.rch && ['kind','from','to'].includes(t.dataset.rch)) rcHistUpd(t);
+  if(t.dataset.rcitfile && t.files?.length){ rcItemUpload(Number(t.dataset.rcitfile), [...t.files]); t.value = ''; }
   if(t.dataset.rcit){ const it = RC.items.find(x => x.id === Number(t.dataset.rcit)); if(it) rcItemSave(it.handover_id, it.id, { status:t.checked ? 'closed' : 'open' }); }
   if(t.dataset.rcits){ const it = RC.items.find(x => x.id === Number(t.dataset.rcits)); if(it && t.value !== it.status) rcItemSave(it.handover_id, it.id, { status:t.value }); }
 });
