@@ -901,7 +901,7 @@ function rcDeepLink(){
 }
 function rcAfter(){
   if(S.module !== 'shift') return;
-  if(RC.deepHo){ const id = RC.deepHo; RC.deepHo = null; if(RC.hs.some(h => h.id === id)) setTimeout(() => ACT['rc-open']({ dataset:{ id:String(id) } }), 0); else toast('Энэ handover олдсонгүй эсвэл танд харагдахгүй байна', 'bad'); }
+  if(RC.deepHo && RC.loadedAt){ const id = RC.deepHo; RC.deepHo = null; if(RC.hs.some(h => h.id === id)) setTimeout(() => ACT['rc-open']({ dataset:{ id:String(id) } }), 0); else toast('Энэ handover олдсонгүй эсвэл танд харагдахгүй байна', 'bad'); }
   if(RC.view === 'board' && RC.hasBoard){
     rcFillUrls('.main');
     if(RC._seenView == null){ RC._seenView = rcSeenAt(); try{ localStorage.setItem(rcSeenKey(), new Date().toISOString()); } catch{} }
