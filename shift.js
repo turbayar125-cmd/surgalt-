@@ -16,7 +16,7 @@ const RC_EXT_MIME = { pdf:'application/pdf', txt:'text/plain', doc:'application/
   gif:'image/gif', heic:'image/heic', heif:'image/heif', mp4:'video/mp4', mov:'video/quicktime', webm:'video/webm', '3gp':'video/3gpp' };
 
 const RC = { ready:false, ok:false, missing:false, me:null, members:[], hs:[], atts:[], acks:[], tasks:[], tlog:[], posts:[], pfiles:[],
-  hasTasks:true, hasBoard:true, hlog:[], inF:'open', outF:'open', view:'home', files:[], inAll:false, tf:{ scope:'mine', st:'open' }, bArch:false,
+  hasTasks:true, hasBoard:true, hlog:[], cfiles:[], inF:'open', outF:'open', view:'home', files:[], inAll:false, tf:{ scope:'mine', st:'open' }, bArch:false,
   hf:{ q:'', kind:'all', from:'', to:'' }, urls:{}, loadedAt:0, loading:false, demoId:100 };
 const RC_TST = { new:'Open', doing:'Open · Хийгдэж байна', done:'Completed', cancelled:'Цуцалсан' };
 const RC_TCH = { new:'chip-bad', doing:'chip-warn', done:'chip-ok', cancelled:'chip-none' };
@@ -151,7 +151,7 @@ const rcKind = m => m.startsWith('image/') ? 'img' : m.startsWith('video/') ? 'v
 /* ---------- ачаалах ---------- */
 // loadAll() дуусахад дуудагдана: хэрэглэгч ээлж солилтын эрхтэй эсэхийг тогтооно
 async function rcInit(){
-  Object.assign(RC, { ready:false, ok:false, missing:false, me:null, members:[], hs:[], atts:[], acks:[], tasks:[], tlog:[], posts:[], pfiles:[], hlog:[], view:'home', files:[], urls:{}, loadedAt:0, loading:false });
+  Object.assign(RC, { ready:false, ok:false, missing:false, me:null, members:[], hs:[], atts:[], acks:[], tasks:[], tlog:[], posts:[], pfiles:[], hlog:[], cfiles:[], view:'home', files:[], urls:{}, loadedAt:0, loading:false });
   if(DEMO){ rcSeedDemo(); RC.ok = RC.ready = true; return; }
   const r = await sb.from('rc_members').select('*').eq('email', rcEmail()).maybeSingle();
   if(r.error){ console.warn('rc_members:', r.error.message); RC.missing = true; RC.ready = true; return; }
@@ -170,12 +170,13 @@ async function rcLoad(){
     sb.from('rc_handovers').select('*').order('created_at', { ascending:false }).limit(2000)
   ]);
   if(m.error) throw m.error; if(h.error) throw h.error;
-  const ids = h.data.map(x => x.id), atts = [], acks = [], hlog = [];
+  const ids = h.data.map(x => x.id), atts = [], acks = [], hlog = [], cfiles = [];
   for(let i = 0; i < ids.length; i += 200){
     const sl = ids.slice(i, i + 200);
     const [a, k] = await Promise.all([sb.from('rc_attachments').select('*').in('handover_id', sl), sb.from('rc_acks').select('*').in('handover_id', sl)]);
     if(a.error) throw a.error; if(k.error) throw k.error; atts.push(...a.data); acks.push(...k.data);
     const l = await sb.from('rc_handover_log').select('*').in('handover_id', sl); if(!l.error) hlog.push(...l.data); // хуучин санд хүснэгт байхгүй байж болно
+    const cf = await sb.from('rc_close_files').select('*').in('handover_id', sl); if(!cf.error) cfiles.push(...cf.data);
   }
   // Task, Board (shift_setup.sql-ийн шинэ хэсэг ажиллаагүй бол нуугдана)
   const missing = e => e && /rc_tasks|rc_posts|rc_task_log|rc_post_files|schema cache|does not exist/i.test(e.message || '');
@@ -188,7 +189,7 @@ async function rcLoad(){
   const tasks = t.data || [], posts = po.data || [], tlog = [], pfiles = [];
   for(let i = 0; i < tasks.length; i += 200){ const r = await sb.from('rc_task_log').select('*').in('task_id', tasks.slice(i, i + 200).map(x => x.id)); if(r.error) throw r.error; tlog.push(...r.data); }
   for(let i = 0; i < posts.length; i += 200){ const r = await sb.from('rc_post_files').select('*').in('post_id', posts.slice(i, i + 200).map(x => x.id)); if(r.error) throw r.error; pfiles.push(...r.data); }
-  Object.assign(RC, { members:m.data, hs:h.data, atts, acks, hlog, tasks, tlog, posts, pfiles, loadedAt:Date.now() });
+  Object.assign(RC, { members:m.data, hs:h.data, atts, acks, hlog, cfiles, tasks, tlog, posts, pfiles, loadedAt:Date.now() });
   const me = m.data.find(x => x.email === rcEmail()); if(me) RC.me = me.active ? me : null;
 }
 async function rcRefresh(quiet){
@@ -389,14 +390,14 @@ async function rcSend(f){
 }
 const rcFailed = (failed, what) => failed.length && openModal({ title:'Зарим файл байршсангүй', body:`<p style="margin:0 0 8px">${what} хадгалагдсан, гэхдээ дараах файлууд байршсангүй:</p><ul style="margin:0;padding-left:18px">${failed.map(x => `<li>${esc(x)}</li>`).join('')}</ul><p class="note" style="margin-top:10px">Шаардлагатай бол дахин илгээнэ үү.</p><div class="m-foot"><button class="btn btn-primary" data-act="close">Ойлголоо</button></div>` });
 // RC.files-ийг файлын санд байршуулж, бүртгэлийн хүснэгтэд (rc_attachments / rc_post_files) нэмнэ
-async function rcUploadAll(prefix, table, fk, id, list, btn){
+async function rcUploadAll(prefix, table, fk, id, list, btn, extra = {}){
   const failed = [];
   for(const [i, file] of RC.files.entries()){
     if(btn) btn.textContent = `Файл байршуулж байна (${i + 1}/${RC.files.length})…`;
     try{
       const p = await rcPrep(file);
       const path = `${prefix}/${Date.now().toString(36)}-${i}-${Math.random().toString(36).slice(2, 8)}.${rcExt(p.name) || 'bin'}`;
-      const row = { [fk]:id, path, name:p.name, size:p.blob.size, mime:p.type };
+      const row = { [fk]:id, ...extra, path, name:p.name, size:p.blob.size, mime:p.type };
       if(DEMO){ RC.urls[path] = { url:URL.createObjectURL(p.blob), exp:Infinity }; list.push({ ...row, id:++RC.demoId, created_at:new Date().toISOString() }); continue; }
       const up = await sb.storage.from(RC_BUCKET).upload(path, p.blob, { contentType:p.type, upsert:false });
       if(up.error) throw up.error;
@@ -630,14 +631,16 @@ function rcDetailBody(h){
     ${atts.length ? `<div class="rc-sec"><h3>Хавсралт (${atts.length})</h3>${rcAttGrid(atts)}</div>` : ''}
     ${RC.hasTasks && RC.me && h.pending ? `<div><button class="btn" data-act="rc-ho-task" data-id="${h.id}">${RCI.task} Үргэлжлүүлэх ажлаас даалгавар үүсгэх</button>${RC.tasks.filter(t => t.handover_id === h.id).map(t => ` <button class="btn btn-sm" data-act="rc-task" data-id="${t.id}">${esc(t.title)} · ${RC_TST[t.status]}</button>`).join('')}</div>` : ''}
     <div class="rc-sec"><h3>Хүлээн авалтын баталгаа</h3><div class="rc-ack">${acks.length ? acks.map(a => `<div class="rc-ack-i"><span class="chip chip-ok">${esc(a.name || a.email)}</span><span class="faint">${rcTime(a.acked_at)}</span>${a.note ? `<span>${esc(a.note)}</span>` : ''}</div>`).join('') : '<p class="note">Одоогоор хэн ч баталгаажуулаагүй.</p>'}</div></div>
-    ${logs.length ? `<div class="rc-sec"><h3>Явц</h3><div class="rc-tlog">${logs.map(l => `<div><span class="faint">${rcTime(l.at)}</span> · <b>${esc(l.name || l.email)}</b> ${l.action === 'close' ? '→ <span style="color:var(--ok);font-weight:600">Completed</span>' : l.action === 'reopen' ? '→ <span style="color:var(--bad);font-weight:600">Open</span> (дахин нээсэн)' : ''}${l.note ? ': ' + esc(l.note) : ''}</div>`).join('')}</div></div>` : ''}
+    ${logs.length ? `<div class="rc-sec"><h3>Явц</h3><div class="rc-tlog">${logs.map(l => `<div><span class="faint">${rcTime(l.at)}</span> · <b>${esc(l.name || l.email)}</b> ${l.action === 'close' ? '→ <span style="color:var(--ok);font-weight:600">Completed</span>' : l.action === 'reopen' ? '→ <span style="color:var(--bad);font-weight:600">Open</span> (дахин нээсэн)' : ''}${l.note ? ': ' + esc(l.note) : ''}${RC.cfiles.some(f => f.log_id === l.id) ? `<div style="margin-top:6px">${rcAttGrid(RC.cfiles.filter(f => f.log_id === l.id))}</div>` : ''}</div>`).join('')}</div></div>` : ''}
     ${canClose || canReopen || canAck ? `<div class="rc-ack-box" style="${canReopen ? 'background:var(--bad-soft)' : ''}">
       ${canClose || canReopen ? `<div class="field"><label for="rc-close-note">${canReopen ? 'Дахин нээх шалтгаан' : 'Хийсэн ажлын тэмдэглэл (заавал биш)'}</label><input class="inp" id="rc-close-note" maxlength="500" placeholder="${canReopen ? 'Жишээ: Хашлагын нэг хэсэг дутуу байна' : 'Жишээ: Хашлагыг сольж, зургийг хавсаргав'}"></div>` : ''}
+      ${canClose ? `<div class="field"><span class="lbl-s">Хийсэн ажлын зураг, файл (заавал биш)</span><div class="rc-pick"><label class="btn" style="cursor:pointer">${RCI.clip}<span>Файл сонгох</span><input type="file" multiple accept="${RC_ACCEPT}" data-rcfiles hidden></label><label class="btn" style="cursor:pointer">${RCI.cam}<span>Зураг авах</span><input type="file" accept="image/*" capture="environment" data-rcfiles hidden></label></div><div class="rc-files" id="rc-files">${rcFileChips()}</div></div>` : ''}
       <div class="rc-tabs">${canClose ? `<button class="btn btn-primary rc-big" style="background:var(--ok);border-color:var(--ok)" data-act="rc-hclose" data-a="close" data-id="${h.id}">Ажил дууссан — хаах</button>` : ''}${canReopen ? `<button class="btn btn-danger rc-big" data-act="rc-hclose" data-a="reopen" data-id="${h.id}">Дахин нээх (Open)</button>` : ''}${canAck ? `<button class="btn rc-big" data-act="rc-ack" data-id="${h.id}">Хүлээн авлаа</button>` : ''}</div></div>` : ''}
   </div>`;
 }
 function rcShow(id){
   const h = RC.hs.find(x => x.id === id); if(!h) return;
+  RC.files = [];
   openModal({ title:h.subject, body:rcDetailBody(h), wide:true });
   rcFillUrls();
 }
@@ -746,10 +749,15 @@ const RC_ACT = {
     a.disabled = true;
     const ok = await run(async () => {
       const h = RC.hs.find(x => x.id === id);
-      if(DEMO){ const me = RC.me || {}; RC.hlog.push({ id:++RC.demoId, handover_id:id, at:new Date().toISOString(), email:rcEmail(), name:me.full_name, action:act, note });
-        Object.assign(h, act === 'close' ? { status:'completed', closed_at:new Date().toISOString(), closed_by:me.full_name, close_note:note } : { status:'open', closed_at:null, closed_by:null, close_note:null }); return true; }
+      let failed = [];
+      if(DEMO){ const me = RC.me || {}; const lid = ++RC.demoId; RC.hlog.push({ id:lid, handover_id:id, at:new Date().toISOString(), email:rcEmail(), name:me.full_name, action:act, note });
+        if(act === 'close') failed = await rcUploadAll('c' + lid, 'rc_close_files', 'log_id', lid, RC.cfiles, a, { handover_id:id });
+        Object.assign(h, act === 'close' ? { status:'completed', closed_at:new Date().toISOString(), closed_by:me.full_name, close_note:note } : { status:'open', closed_at:null, closed_by:null, close_note:null }); RC.files = []; rcFailed(failed, 'Хаалт'); return true; }
       const { data, error } = await sb.from('rc_handover_log').insert({ handover_id:id, action:act, note }).select().single(); if(error) throw error; RC.hlog.push(data);
-      const r = await sb.from('rc_handovers').select('*').eq('id', id).single(); if(r.error) throw r.error; Object.assign(h, r.data); return true;
+      if(act === 'close' && RC.files.length) failed = await rcUploadAll('c' + data.id, 'rc_close_files', 'log_id', data.id, RC.cfiles, a, { handover_id:id });
+      RC.files = [];
+      const r = await sb.from('rc_handovers').select('*').eq('id', id).single(); if(r.error) throw r.error; Object.assign(h, r.data);
+      rcFailed(failed, 'Хаалт'); return true;
     }, act === 'close' ? 'Хаагдлаа — Completed' : 'Дахин нээгдлээ — Open');
     if(!ok){ a.disabled = false; return; }
     $('#modal-root .m-body').innerHTML = rcDetailBody(RC.hs.find(x => x.id === id)); rcFillUrls(); render();
