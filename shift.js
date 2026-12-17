@@ -489,6 +489,7 @@ function rcToOptions(kind, withMe){
     .map(m => [m.email, (m.email === mine ? 'Би өөрөө — ' : '') + m.full_name + (m.dept || m.roster ? ' — ' + [m.dept, m.roster ? 'Roster ' + m.roster : ''].filter(Boolean).join(' · ') : '')]);
 }
 const RC_ROSTERS = ['A', 'B', 'C', 'C1'];
+const RC_DUE_DAYS = 14; // Дуусгах хугацаа: ээлжийн огнооноос 14 хоног
 const rcRosterN = (d, r) => RC.members.filter(m => m.active && rcLc(m.dept) === rcLc(d) && rcLc(m.roster) === rcLc(r)).length;
 // Ээлж сонгох: A, B, C, C1 (ахлах бол алба сонгоно)
 function rcRosterPick(def){
@@ -551,9 +552,9 @@ function rcNew(){
       <div id="rc-to" style="margin-top:8px">${rcToSelect(RC.preTo?.kind || 'person', RC.preTo?.value)}</div></div>
     <div class="grid2">
       <div class="field"><label for="rc-subj">Гарчиг</label><input class="inp" id="rc-subj" name="subject" required maxlength="300" value="Ээлж хүлээлцэх${me?.roster ? ' — Roster ' + esc(me.roster) : ''}"></div>
-      <div class="field"><label for="rc-date">Ээлжийн огноо</label><input class="inp" id="rc-date" name="shift_date" type="date" required value="${todayStr()}"></div>
+      <div class="field"><label for="rc-date">Ээлжийн огноо</label><input class="inp" id="rc-date" name="shift_date" type="date" required value="${todayStr()}" data-rcshift></div>
     </div>
-    <div class="grid2"><div class="field"><label for="rc-due">Дуусгах хугацаа</label><input class="inp" id="rc-due" name="due_date" type="date" required min="${todayStr()}" value="${addDays(todayStr(), 1)}"></div><div></div></div>
+    <div class="grid2"><div class="field"><label for="rc-due">Дуусгах хугацаа</label><input class="inp" id="rc-due" name="due_date" type="date" required min="${todayStr()}" value="${addDays(todayStr(), RC_DUE_DAYS)}" data-rcdue="auto"><small class="faint" id="rc-due-h">Ээлжийн огнооноос ${RC_DUE_DAYS} хоногийн дараа (автоматаар)</small></div><div></div></div>
     <div class="field"><label for="rc-done">Гүйцэтгэсэн ажил</label><textarea class="inp" id="rc-done" name="done" placeholder="Энэ ээлжинд хийж дууссан ажлууд"></textarea></div>
     <div class="field"><span class="lbl-s">Үргэлжлүүлэх ажил — мөр бүр нэг ажил (T-001, T-002 …)</span>
       <div class="rc-irows" id="rc-irows">${[1, 2, 3].map(i => rcItemInput(i)).join('')}</div>
@@ -1195,6 +1196,8 @@ document.addEventListener('change', ev => {
   const t = ev.target;
   if('rcfiles' in t.dataset && t.files?.length){ rcAddFiles([...t.files]); t.value = ''; }
   if('rckind' in t.dataset){ const box = $('#rc-to'); if(box) box.innerHTML = rcToSelect(t.value, null, 'withme' in t.dataset); }
+  if('rcshift' in t.dataset && t.value){ const due = $('#rc-due'); if(due && due.dataset.rcdue === 'auto'){ const v = addDays(t.value, RC_DUE_DAYS); due.value = v < todayStr() ? todayStr() : v; } }
+  if('rcdue' in t.dataset){ t.dataset.rcdue = 'manual'; const hh = $('#rc-due-h'); if(hh) hh.textContent = 'Гараар өөрчилсөн'; }
   if('rcrdept' in t.dataset){ const box = t.parentElement; box.querySelectorAll('.rc-rp input').forEach(r => { r.value = t.value + '|' + r.dataset.r;
       const n = rcRosterN(t.value, r.dataset.r), mine = rcLc(RC.me?.roster) === rcLc(r.dataset.r) && rcLc(RC.me?.dept) === rcLc(t.value);
       r.parentElement.querySelector('[data-rcrn]').textContent = n + ' хүн' + (mine ? ' · миний ээлж' : ''); }); }
