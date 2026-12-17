@@ -132,6 +132,12 @@ RCI.tasks = RCI.task;
 @media (max-width:820px){.rc-iv .rc-itr{grid-template-columns:64px minmax(0,1fr) 150px}.rc-iv .rc-itr>span:nth-child(3),.rc-iv .rc-itr>span:nth-child(4){grid-column:2/4}.rc-iv .rc-ith{display:none}}
 .rc-sec{font-size:15px;margin:18px 0 8px;display:flex;gap:6px;align-items:baseline}
 .rc-sec:first-of-type{margin-top:6px}
+.rc-2col{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+.rc-2col>section{min-width:0}
+.rc-2col .rc-sec{margin-top:6px}
+.rc-2col .rc-row{grid-template-columns:minmax(0,1fr)}
+.rc-2col .rc-row>span:last-child{justify-content:flex-start;flex-wrap:wrap}
+@media (max-width:900px){.rc-2col{grid-template-columns:1fr}}
 .rc-rp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .rc-rp-i{display:flex;flex-direction:column;align-items:center;gap:2px;border:1px solid var(--line);border-radius:12px;padding:10px 6px;cursor:pointer;background:var(--surface);position:relative}
 .rc-rp-i:hover{border-color:var(--faint)}
@@ -762,8 +768,8 @@ function rcTasks(){
   </div>
   ${!RC.hasTasks ? '<p class="note">Даалгавар (Task) хэсгийг нээхийн тулд Supabase дээр shift_setup.sql-ийг дахин ажиллуулна уу. Одоогоор зөвхөн handover харагдаж байна.</p>' : ''}
   ${!list.length ? `<div class="panel empty">${f.st === 'open' ? 'Нээлттэй ажил алга.' : 'Ажил алга.'}</div>`
-    : f.scope === 'mine' ? [['Миний өгсөн ажил', list.filter(x => x.by)], ['Надад ирсэн ажил', list.filter(x => !x.by)]].map(([t, l]) =>
-        `<h3 class="rc-sec">${t} <span class="faint">(${l.length})</span></h3>${l.length ? `<div class="rc-list">${l.map(x => x.html).join('')}</div>` : '<div class="panel empty" style="padding:14px">Ажил алга.</div>'}`).join('')
+    : f.scope === 'mine' ? `<div class="rc-2col">${[['Надад ирсэн ажил', list.filter(x => !x.by)], ['Хүлээлгэн өгсөн ажил', list.filter(x => x.by)]].map(([t, l]) =>
+        `<section><h3 class="rc-sec">${t} <span class="faint">(${l.length})</span></h3>${l.length ? `<div class="rc-list">${l.map(x => x.html).join('')}</div>` : '<div class="panel empty" style="padding:14px">Ажил алга.</div>'}</section>`).join('')}</div>`
     : `<div class="rc-list">${list.map(x => x.html).join('')}</div>`}`;
 }
 function rcTaskForm(pre = {}){
