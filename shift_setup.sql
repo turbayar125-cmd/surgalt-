@@ -776,3 +776,19 @@ begin
     end loop;
   end loop;
 end $$;
+
+-- Засвар: өмнө нь хаагдаагүй мөртэйгээр хаагдсан (эсвэл хаах хүсэлт илгээсэн) handover-ийг дахин Open болгоно.
+-- Давтан ажиллуулахад аюулгүй — ийм handover байхгүй бол юу ч өөрчлөхгүй.
+do $$
+begin
+  alter table public.rc_handover_log disable trigger rc_handover_log_fill;
+  insert into public.rc_handover_log (handover_id, user_id, name, action, note)
+  select h.id, h.sender_id, 'Систем', 'reopen', 'Хаагдаагүй мөр байсан тул автоматаар дахин нээв'
+  from public.rc_handovers h
+  where h.status in ('completed', 'review')
+    and exists (select 1 from public.rc_handover_items i where i.handover_id = h.id and i.status <> 'closed');
+  update public.rc_handovers h set status = 'open', closed_at = null, closed_by = null, close_note = null
+  where h.status in ('completed', 'review')
+    and exists (select 1 from public.rc_handover_items i where i.handover_id = h.id and i.status <> 'closed');
+  alter table public.rc_handover_log enable trigger rc_handover_log_fill;
+end $$;
