@@ -311,7 +311,13 @@ function rcToOptions(kind, withMe){
 }
 function rcToSelect(kind, def, withMe){
   const opts = rcToOptions(kind, withMe);
-  if(!opts.length) return `<p class="note">${kind === 'person' ? 'Өөр хэрэглэгч бүртгэгдээгүй байна.' : 'Хэрэглэгчдийн жагсаалтад ' + (kind === 'roster' ? 'ээлж' : 'алба') + ' бүртгэгдээгүй байна.'} Админд хандана уу.</p>`;
+  if(!opts.length){
+    const d = RC.me?.dept, only = rcMyDeptOnly() != null;
+    const why = only && !d ? 'Таны алба тохируулагдаагүй байна — Хэрэглэгчид хэсэгт таны «Алба»-г бөглөнө.'
+      : only ? `«${esc(d)}» албанд ${kind === 'person' ? 'өөр хэрэглэгч' : kind === 'roster' ? 'ээлж бүхий хэрэглэгч' : 'хэрэглэгч'} бүртгэгдээгүй байна. Handover зөвхөн өөрийн албан дотор явна.`
+      : (kind === 'person' ? 'Өөр хэрэглэгч бүртгэгдээгүй байна.' : 'Хэрэглэгчдийн жагсаалтад ' + (kind === 'roster' ? 'ээлж' : 'алба') + ' бүртгэгдээгүй байна.');
+    return `<p class="note" style="color:var(--bad)">${why} Админд хандана уу.</p>`;
+  }
   def = def ?? (kind === 'dept' ? RC.me?.dept : '');
   return `<select class="inp" name="to_value" id="rc-to-v" required aria-label="Хүлээн авагч"><option value="">— Сонгоно уу —</option>${opts.map(([v, l]) => `<option value="${esc(v)}" ${v === def ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
 }
