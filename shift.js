@@ -265,6 +265,8 @@ const rcIsOpen = h => rcSt(h) !== 'completed';                                  
 const rcIsReview = h => rcSt(h) === 'review';
 const rcOverdue = h => rcSt(h) === 'open' && !!h.due_date && h.due_date < todayStr();
 const rcItemsOf = id => RC.items.filter(x => x.handover_id === id).sort((a, b) => a.seq - b.seq);
+// Хаагдаагүй (Нээлттэй / Хийгдэж байна) мөрүүд — эдгээр үлдсэн бол handover хаагдахгүй
+const rcItemsLeft = id => rcItemsOf(id).filter(x => x.status !== 'closed');
 // Үргэлжлүүлэх ажлын мөрүүд нэг дор: 'me' = надад ирсэн handover-ын, 'by' = миний хүлээлгэн өгсөн, 'all' = харж болох бүх
 function rcItemRows(scope){
   const hs = new Map(RC.hs.map(h => [h.id, h]));
@@ -938,13 +940,14 @@ function rcDetailBody(h){
     <div class="rc-sh2">${RCD.ok}<b>Хүлээн авалтын баталгаа</b></div>
     <div class="rc-ack">${acks.length ? acks.map(a => `<div class="rc-ack-i"><span class="chip chip-ok">${RCD.user} ${esc(a.name || a.email)}</span><span class="faint">${rcTime(a.acked_at)}</span>${a.note ? `<span>${esc(a.note)}</span>` : ''}</div>`).join('') : '<p class="note" style="margin:0">Одоогоор хэн ч баталгаажуулаагүй.</p>'}</div>
     ${logs.length ? `<div class="rc-sh2">${RCD.pulse}<b>Явц</b></div><div class="rc-tlog">${logs.map(l => `<div><span class="faint">${rcTime(l.at)}</span> · <b>${esc(l.name || l.email)}</b> ${l.action === 'request' ? '→ <span style="color:#b45309;font-weight:600">Хаах хүсэлт</span>' : l.action === 'close' ? '→ <span style="color:var(--ok);font-weight:600">Completed</span>' : l.action === 'reopen' ? '→ <span style="color:var(--bad);font-weight:600">Open</span> (буцаасан)' : ''}${l.note ? (l.action === 'item' ? '' : ': ') + esc(l.note) : ''}${RC.cfiles.some(f => f.log_id === l.id) ? `<div style="margin-top:6px">${rcAttGrid(RC.cfiles.filter(f => f.log_id === l.id))}</div>` : ''}</div>`).join('')}</div>` : ''}
+    ${(canRequest || canClose) && rcItemsLeft(h.id).length ? `<div class="rc-note-box bad"><b>${rcItemsLeft(h.id).length} мөр хаагдаагүй байна.</b> Нээлттэй эсвэл Хийгдэж байгаа мөр үлдсэн үед хаах боломжгүй — бүх мөрийг «Хаагдсан» болгоно уу.</div>` : ''}
     ${waiting ? '<div class="rc-note-box warn">Хаах хүсэлт илгээсэн — ажил даалгасан хүн шалгаж хаана.</div>' : ''}
     ${needNote ? `<div class="rc-note-box ${canRequest ? 'ok' : 'bad'}"><div class="rc-sh2" style="margin:0 0 6px">${canRequest ? RCD.done : RCD.re}<b>${canRequest ? 'Хийсэн ажлын тэмдэглэл' : canReopen ? 'Дахин нээх шалтгаан' : 'Буцаах шалтгаан / тэмдэглэл'}</b></div>
       <input class="inp" id="rc-close-note" maxlength="500" placeholder="${canRequest ? 'Жишээ: Хашлагыг сольж, зургийг хавсаргав (заавал биш)' : 'Жишээ: Хашлагын нэг хэсэг дутуу байна'}">
       ${canRequest ? `<div class="rc-pick" style="margin-top:8px"><label class="btn btn-sm" style="cursor:pointer">${RCI.clip}<span>Файл сонгох</span><input type="file" multiple accept="${RC_ACCEPT}" data-rcfiles hidden></label><label class="btn btn-sm" style="cursor:pointer">${RCI.cam}<span>Зураг авах</span><input type="file" accept="image/*" capture="environment" data-rcfiles hidden></label></div><div class="rc-files" id="rc-files" style="margin-top:6px">${rcFileChips()}</div>` : ''}</div>` : ''}
     <div class="rc-bar">
       <span>${canReopen ? `<button class="btn rc-bad-o" data-act="rc-hclose" data-a="reopen" data-id="${h.id}">${RCD.re} Дахин нээх (Open)</button>` : ''}${canReturn ? `<button class="btn rc-bad-o" data-act="rc-hclose" data-a="reopen" data-id="${h.id}">${RCD.re} Буцаах (Open)</button>` : ''}${canAck ? `<button class="btn" data-act="rc-ack" data-id="${h.id}">Хүлээн авлаа</button>` : ''}</span>
-      <span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="close">✓ Хаах</button>${canRequest ? `<button class="btn btn-primary" data-act="rc-hclose" data-a="request" data-id="${h.id}">✓ Хаах хүсэлт илгээх</button>` : ''}${canClose ? `<button class="btn btn-primary" data-act="rc-hclose" data-a="close" data-id="${h.id}">✓ ${st === 'review' ? 'Батлаад хаах (Complete)' : 'Хаах (Complete)'}</button>` : ''}</span>
+      <span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="close">✓ Хаах</button>${canRequest ? `<button class="btn btn-primary" data-act="rc-hclose" data-a="request" data-id="${h.id}" ${rcItemsLeft(h.id).length ? 'aria-disabled="true" style="opacity:.5"' : ''}>✓ Хаах хүсэлт илгээх</button>` : ''}${canClose ? `<button class="btn btn-primary" data-act="rc-hclose" data-a="close" data-id="${h.id}" ${rcItemsLeft(h.id).length ? 'aria-disabled="true" style="opacity:.5"' : ''}>✓ ${st === 'review' ? 'Батлаад хаах (Complete)' : 'Хаах (Complete)'}</button>` : ''}</span>
     </div>
   </div>`;
 }
@@ -1106,6 +1109,7 @@ const RC_ACT = {
   'rc-hclose': async a => {
     const id = Number(a.dataset.id), act = a.dataset.a, note = $('#rc-close-note')?.value.trim() || null;
     if(act === 'reopen' && !note) return toast('Буцаах / дахин нээх шалтгаанаа бичнэ үү', 'bad');
+    if(act !== 'reopen'){ const left = rcItemsLeft(id); if(left.length) return toast(`${left.length} мөр хаагдаагүй байна (${left.map(rcCode).join(', ')}) — бүх мөрийг «Хаагдсан» болгосны дараа хаана`, 'bad'); }
     if(act === 'close' && !await askConfirm('Ажлыг хааж, Completed болгох уу?', 'Хаах')) return;
     if(act === 'request' && !await askConfirm('Ажил дууссан гэж хаах хүсэлт илгээх үү? Ажил даалгасан хүн шалгаж хаана.', 'Илгээх')) return;
     a.disabled = true;
