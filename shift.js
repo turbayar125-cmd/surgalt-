@@ -389,7 +389,7 @@ function rcHome(){
   <div class="rc-2">
     <section class="rc-box"><h2>${RCI.in} Надад ирсэн ажил <small>— хийгээд хаах хүсэлт илгээнэ</small></h2>
       <div class="rc-3">${n(cnt(hIn, tIn, 'open'), 'Хийх ёстой', 'me', 'open', ...R, true)}${n(cnt(hIn, tIn, 'review'), 'Хаах хүсэлт илгээсэн', 'me', 'review', ...A)}${n(cnt(hIn, tIn, 'done'), 'Completed', 'me', 'closed', ...G)}</div></section>
-    <section class="rc-box"><h2>${RCI.out} ${first ? first + ' даалгасан ажил' : 'Миний даалгасан ажил'} <small>— шалгаад хаана</small></h2>
+    <section class="rc-box"><h2>${RCI.out} Хүлээлгэн өгсөн ажил <small>— шалгаад хаана</small></h2>
       <div class="rc-3">${n(cnt(hBy, tBy, 'open'), 'Хийгдэж байна', 'by', 'open', ...R)}${n(cnt(hBy, tBy, 'review'), 'Батлах хүсэлт', 'by', 'review', ...A, true)}${n(cnt(hBy, tBy, 'done'), 'Completed', 'by', 'closed', ...G)}</div></section>
   </div>
   <section class="rc-box"><h2>Анхаарах шаардлагатай <small>${todo.length ? todo.length + ' ажил' : ''}</small>${todo.length > 6 ? '<button class="btn btn-sm" style="margin-left:auto" data-act="rc-go" data-scope="mine" data-st="open">Бүгдийг харах</button>' : ''}</h2>
@@ -678,9 +678,9 @@ function rcTasks(){
   const nOpen = all.filter(x => x.open).length, nDone = all.length - nOpen;
   const tab = (k, v, l, cls) => `<button class="btn btn-sm ${f[k] === v ? 'btn-primary' : ''}" data-act="rc-tf" data-k="${k}" data-v="${v}"${f[k] === v && cls ? ` style="background:var(--${cls});border-color:var(--${cls})"` : ''}>${l}</button>`;
   const cnt = sc => rcWorkItems(sc).filter(x => x.open).length;
-  return `${rcHead('Task Assignment', 'Таны даалгасан болон танд ирсэн ажил — Open улаан, хаах хүсэлт шар, Completed ногоон. Ажлыг даалгасан хүн хаана.', RC.me && RC.hasTasks ? '<button class="btn btn-primary" data-act="rc-task-new">+ Ажил даалгах</button>' : '')}
+  return `${rcHead('Task Assignment', 'Таны хүлээлгэн өгсөн болон танд ирсэн ажил — Open улаан, хаах хүсэлт шар, Completed ногоон. Ажлыг даалгасан хүн хаана.', RC.me && RC.hasTasks ? '<button class="btn btn-primary" data-act="rc-task-new">+ Ажил даалгах</button>' : '')}
   <div class="toolbar" style="justify-content:space-between">
-    <span class="rc-tabs">${RC.me ? tab('scope', 'mine', `Миний бүх ажил (${cnt('mine')})`) + tab('scope', 'me', `Надад ирсэн (${cnt('me')})`) + tab('scope', 'by', `Миний даалгасан (${cnt('by')})`) : ''}${rcIsLead() ? tab('scope', 'all', 'Бүгд') : ''}</span>
+    <span class="rc-tabs">${RC.me ? tab('scope', 'mine', `Миний бүх ажил (${cnt('mine')})`) + tab('scope', 'me', `Надад ирсэн (${cnt('me')})`) + tab('scope', 'by', `Хүлээлгэн өгсөн (${cnt('by')})`) : ''}${rcIsLead() ? tab('scope', 'all', 'Бүгд') : ''}</span>
     <span class="rc-tabs">${tab('st', 'open', `Open (${nOpen})`, 'bad')}${tab('st', 'review', `Хаах хүсэлт (${all.filter(x => x.review).length})`, 'warn')}${tab('st', 'closed', `Completed (${nDone})`, 'ok')}${tab('st', 'all', 'Бүгд')}</span>
   </div>
   ${!RC.hasTasks ? '<p class="note">Даалгавар (Task) хэсгийг нээхийн тулд Supabase дээр shift_setup.sql-ийг дахин ажиллуулна уу. Одоогоор зөвхөн handover харагдаж байна.</p>' : ''}
