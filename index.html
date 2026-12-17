@@ -512,6 +512,9 @@ span.ob-empty{cursor:default}
 .hub-head{display:flex;align-items:center;justify-content:space-between;padding:20px clamp(16px,4vw,48px)}
 .hub-logo{height:30px}
 .hub-user{display:flex;align-items:center;gap:12px;font-size:13px;opacity:.9}
+.hub-user .btn{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.35);color:#fff}
+.hub-user .btn:hover{background:rgba(255,255,255,.26)}
+@media (max-width:560px){.hub-user{flex-wrap:wrap;justify-content:flex-end;gap:6px}}
 .hub-main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 16px 64px;text-align:center}
 .hub-main h1{font-size:clamp(24px,3vw,34px);margin:0 0 6px;color:#fff}
 .hub-main>p{margin:0 0 32px;opacity:.8}
@@ -545,7 +548,7 @@ span.ob-empty{cursor:default}
 <div id="confirm-root"></div>
 <div id="toasts" aria-live="polite"></div>
 
-<script src="shift.js?v=2026.12.17y"></script>
+<script src="shift.js?v=2026.12.17z"></script>
 <script>
 /* ============================================================
    ТОХИРГОО — Supabase-ийн мэдээллээ энд оруулна.
@@ -556,10 +559,12 @@ const CONFIG = {
   SUPABASE_ANON_KEY: 'sb_publishable_L_OS_lJuW7-4oWGw12uYzA_gB3nQnn5'   // publishable key — нийтэд харагдахад аюулгүй (RLS хамгаална)
 };
 
+// Нууц үг сэргээх имэйлийн холбоосоор орсон эсэх (клиент URL-ийг цэвэрлэхээс өмнө шалгана)
+const PW_RECOVERY = /type=recovery/.test(location.hash + location.search);
 const DEMO = !CONFIG.SUPABASE_URL || !CONFIG.SUPABASE_ANON_KEY;
 const sb = (!DEMO && window.supabase) ? window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY) : null;
 
-const APP_VER = '2026.12.17y';
+const APP_VER = '2026.12.17z';
 const TABLES = { news_posts:'news', booking_items:'bitems', training_bookings:'books', departments:'depts', employees:'emps', training_types:'types', trainings:'trs', reminder_log:'logs', org_nodes:'nodes', deleted_trainings:'dels', green_hats:'gh' };
 const S = {
   ready:false, auth:null, user:null, view:'dash',
@@ -1017,6 +1022,7 @@ function seedDemo(){
 
 /* ---------- icons ---------- */
 const I = {
+  lock:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
   green:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 15.5C4.5 9.5 7.8 6 12 6s7.5 3.5 7.5 9.5"/><path d="M10.5 6.3V9M13.5 6.3V9"/><path d="M1.5 14.5c2.6 1.4 6 2 10.5 2s7.9-.6 10.5-2c-.4 2-4.6 3.5-10.5 3.5S1.9 16.5 1.5 14.5z"/></svg>',
   dash:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>',
   emps:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6"/><path d="M16 4a4 4 0 0 1 0 8M22 21c0-3-1.5-5-4-5.7"/></svg>',
@@ -1037,6 +1043,8 @@ function render(){
   const app = $('#app');
   if(!S.ready){
     if(S.auth === 'login') { app.innerHTML = viewLogin(); return; }
+    if(S.auth === 'forgot') { app.innerHTML = viewForgot(); return; }
+    if(S.auth === 'recover') { app.innerHTML = viewRecover(); return; }
     app.innerHTML = `<div class="login"><div class="spinner" role="status" aria-label="Ачаалж байна"></div></div>`; return;
   }
   if(typeof rcDeepLink === 'function') rcDeepLink();
@@ -1056,7 +1064,7 @@ function render(){
       <button class="side-back" data-act="hub-home" title="Үндсэн нүүр хуудас руу буцах"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg><span class="lbl">Үндсэн нүүр</span></button>
       <div class="brand" data-act="hub-home" title="Үндсэн нүүр хуудас" style="cursor:pointer"><img class="brand-logo" src="logo-dark.png" alt="Premium"><img class="brand-mark-img" src="logo-mark.png" alt="Premium"><span class="brand-app">Сургалтын бүртгэл</span></div>
       <nav class="nav" aria-label="Цэс">${nav.map(([k,l]) => `<button data-act="nav" data-v="${k}" ${S.view===k?'aria-current="page"':''}>${I[k]}<span class="lbl">${l}</span>${k==='trs'&&bad?`<span class="badge">${bad}</span>`:''}${k==='news'&&newsUnread()?`<span class="badge" style="background:#3d7be0">${newsUnread()}</span>`:''}</button>`).join('')}</nav>
-      <div class="side-foot"><button class="logout" data-act="hub-home" title="Нүүр хуудас руу буцах" aria-label="Нүүр хуудас">${I.dash}<span class="lbl">Нүүр хуудас</span></button><span class="faint" style="font-size:11px">Хувилбар ${APP_VER}</span>${DEMO ? '<span>Демо горим</span>' : `<span class="role ${S.admin?'adm':'view'}">${S.admin?'Админ':S.myDept?esc(deptName(S.myDept))+' алба':'Зөвхөн харах'}</span><span class="who-email">${esc(S.user?.email||'')}</span><button class="logout" data-act="logout" title="Системээс гарах" aria-label="Системээс гарах">${I.out}<span class="lbl">Системээс гарах</span></button>`}</div>
+      <div class="side-foot"><button class="logout" data-act="hub-home" title="Нүүр хуудас руу буцах" aria-label="Нүүр хуудас">${I.dash}<span class="lbl">Нүүр хуудас</span></button><span class="faint" style="font-size:11px">Хувилбар ${APP_VER}</span>${DEMO ? '<span>Демо горим</span>' : `<span class="role ${S.admin?'adm':'view'}">${S.admin?'Админ':S.myDept?esc(deptName(S.myDept))+' алба':'Зөвхөн харах'}</span><span class="who-email">${esc(S.user?.email||'')}</span><button class="logout" data-act="pw-change" title="Нууц үг солих" aria-label="Нууц үг солих">${I.lock}<span class="lbl">Нууц үг солих</span></button><button class="logout" data-act="logout" title="Системээс гарах" aria-label="Системээс гарах">${I.out}<span class="lbl">Системээс гарах</span></button>`}</div>
     </aside>
     <main class="main"><div class="wrap">${DEMO ? demoBar() : ''}${S.myDept ? `<div class="ro-note" style="background:var(--accent-soft);color:var(--accent)">Та зөвхөн <b>${esc(deptName(S.myDept))}</b> албаны мэдээллийг харж байна.</div>` : ''}${!DEMO && !S.admin ? '<div class="ro-note">Танд <b>зөвхөн харах</b> эрх байна (Алба цэсний бүтцийг засах боломжтой). Бусад мэдээлэл засах бол админтай холбогдоно уу: <a href="mailto:Turbayar.O@premiumconcrete.mn?subject=%D0%A1%D1%83%D1%80%D0%B3%D0%B0%D0%BB%D1%82%D1%82%D0%B0%D0%B9%20%D1%85%D0%BE%D0%BB%D0%B1%D0%BE%D0%BE%D1%82%D0%BE%D0%B9%20%D1%85%D2%AF%D1%81%D1%8D%D0%BB%D1%82"><b>Turbayar.O@premiumconcrete.mn</b></a></div>' : ''}${VIEWS[S.view]()}</div></main>
   </div>`;
@@ -1180,7 +1188,7 @@ function viewHub(){
   const icTrain = '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10L12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2.5 9 2.5 12 0v-5"/><path d="M22 10v6"/></svg>';
   const icLif = '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="13" rx="1.5"/><path d="M12 16v3M7 21l5-2 5 2M12 1v2"/><path d="M6 12l3-3 2.5 2L16 7"/></svg>';
   return `<div class="hub">
-    <header class="hub-head"><img src="logo-dark.png" alt="Premium" class="hub-logo"><span class="hub-user">${esc(S.user?.email || (DEMO ? 'Демо горим' : ''))}${DEMO ? '' : `<button class="btn btn-sm" data-act="logout">Гарах</button>`}</span></header>
+    <header class="hub-head"><img src="logo-dark.png" alt="Premium" class="hub-logo"><span class="hub-user">${esc(S.user?.email || (DEMO ? 'Демо горим' : ''))}${DEMO ? '' : `<button class="btn btn-sm" data-act="pw-change">Нууц үг солих</button><button class="btn btn-sm" data-act="logout">Гарах</button>`}</span></header>
     <main class="hub-main"><h1>Тавтай морил</h1><p>Орох хэсгээ сонгоно уу</p>
       <div class="hub-grid">${rcHubCard(mod, icShift)}${rcShiftOnly() ? '' : mod('training', 'Сургалтын мэдээлэл', 'Сургалт, эрхийн үнэмлэх, ногоон малгай, албаны бүтэц', icTrain, false)}${rcShiftOnly() ? '' : `<a class="hub-card" href="https://otpclif.mn"><span class="hub-ic">${icLif}</span><span class="hub-t">LIF мэдээлэл</span><span class="hub-s">otpclif.mn</span><span class="hub-go">Нэвтрэх →</span></a>`}</div></main></div>`;
 }
@@ -1191,9 +1199,39 @@ function viewLogin(){
       <div class="field"><label for="lg-email">Имэйл</label><input class="inp" id="lg-email" name="email" type="email" required autocomplete="username"></div>
       <div class="field"><label for="lg-pass">Нууц үг</label><input class="inp" id="lg-pass" name="password" type="password" required autocomplete="current-password"></div>
       <button class="btn btn-primary" type="submit">Нэвтрэх</button>
-      <p class="note">Нэвтрэх эрхийг Supabase → Authentication → Users хэсгээс үүсгэнэ.</p>
+      <button class="btn-link" type="button" data-act="pw-forgot">Нууц үгээ мартсан уу?</button>
     </form></div></div></div>`;
 }
+// Нууц үг: мартсан (имэйлээр сэргээх) ба шинээр тохируулах дэлгэц
+const pwHead = (t, sub) => `<div style="display:flex;flex-direction:column;gap:14px;padding-bottom:4px"><img class="login-logo logo-l" src="logo-light.png" alt="Premium"><img class="login-logo logo-d" src="logo-dark.png" alt="Premium"><div><b style="display:block;font-size:16px">${t}</b><small class="muted">${sub}</small></div></div>`;
+const pwFields = (cur) => `${cur ? '<div class="field"><label for="pw-cur">Одоогийн нууц үг</label><input class="inp" id="pw-cur" name="current" type="password" required autocomplete="current-password"></div>' : ''}
+      <div class="field"><label for="pw-1">Шинэ нууц үг</label><input class="inp" id="pw-1" name="p1" type="password" required minlength="8" autocomplete="new-password"><p class="note" style="margin:4px 0 0">Хамгийн багадаа 8 тэмдэгт. Үсэг, тоо хольж хийвэл сайн.</p></div>
+      <div class="field"><label for="pw-2">Шинэ нууц үгээ давтах</label><input class="inp" id="pw-2" name="p2" type="password" required minlength="8" autocomplete="new-password"></div>`;
+function viewForgot(){
+  return `<div class="login"><div class="panel"><div class="panel-body" style="display:flex;flex-direction:column;gap:16px">${pwHead('Нууц үг сэргээх', 'Бүртгэлтэй имэйлээ оруулна уу')}
+    ${S.pwSent ? `<p style="margin:0">Хэрэв <b>${esc(S.pwSent)}</b> бүртгэлтэй бол нууц үг сэргээх холбоос имэйлээр очлоо. Имэйлээ (Spam хавтсыг ч) шалгаад холбоосыг дарна уу.</p><button class="btn btn-primary" type="button" data-act="pw-back">Нэвтрэх хэсэг рүү буцах</button>`
+    : `<form data-form="pw-forgot" style="display:flex;flex-direction:column;gap:12px">
+      <div class="field"><label for="fg-email">Имэйл</label><input class="inp" id="fg-email" name="email" type="email" required autocomplete="username"></div>
+      <button class="btn btn-primary" type="submit">Сэргээх холбоос илгээх</button>
+      <button class="btn-link" type="button" data-act="pw-back">← Нэвтрэх хэсэг рүү буцах</button></form>`}</div></div></div>`;
+}
+function viewRecover(){
+  return `<div class="login"><div class="panel"><div class="panel-body" style="display:flex;flex-direction:column;gap:16px">${pwHead('Шинэ нууц үг тохируулах', esc(S.user?.email || ''))}
+    <form data-form="pw-new" style="display:flex;flex-direction:column;gap:12px">${pwFields(false)}<button class="btn btn-primary" type="submit">Хадгалаад нэвтрэх</button></form></div></div></div>`;
+}
+// Нэвтэрсэн хэрэглэгч нууц үгээ солих. force = анх удаа (бүгдэд ижил нууц үг өгсөн тул)
+function pwChangeModal(force){
+  openModal({ title:'Нууц үг солих', body:`<form data-form="pw-change" style="display:flex;flex-direction:column;gap:12px">
+    ${force ? '<p class="note" style="margin:0;color:var(--bad)"><b>Аюулгүй байдлын үүднээс нууц үгээ солино уу.</b> Таны одоогийн нууц үгийг бусад хүмүүс мэдэж байж болно.</p>' : ''}
+    ${pwFields(true)}
+    <div class="m-foot"><button type="button" class="btn" data-act="close">${force ? 'Дараа' : 'Болих'}</button><button class="btn btn-primary" type="submit">Солих</button></div></form>` });
+}
+const pwCheck = f => { const a = f.p1.value, b = f.p2.value;
+  if(a.length < 8) return 'Нууц үг хамгийн багадаа 8 тэмдэгт байна';
+  if(a !== b) return 'Шинэ нууц үг хоорондоо таарахгүй байна';
+  if(f.current && a === f.current.value) return 'Шинэ нууц үг хуучнаасаа өөр байх ёстой';
+  return ''; };
+const pwErr = e => { const m = e?.message || String(e); return /same|different from the old/i.test(m) ? 'Шинэ нууц үг хуучнаасаа өөр байх ёстой' : /weak|short|least/i.test(m) ? 'Нууц үг хэт энгийн байна — урт, үсэг тоо хольсон нууц үг сонгоно уу' : /rate|too many|seconds/i.test(m) ? 'Хэт олон оролдлого — хэсэг хугацааны дараа дахин оролдоно уу' : /expired|invalid/i.test(m) ? 'Холбоосын хугацаа дууссан байна — дахин «Нууц үгээ мартсан уу?» хийнэ үү' : m; };
 
 /* --- dashboard --- */
 function viewDash(){
@@ -2726,6 +2764,9 @@ const ACT = {
   'hub-open': a => { const m = a.dataset.m; if(m === 'shift') return rcOpen();
     S.module = m; try{ sessionStorage.setItem('pc_module', m); history.pushState({ pcm:m }, ''); } catch{} render(); window.scrollTo(0, 0); },
   'hub-home': () => { S.module = null; try{ sessionStorage.removeItem('pc_module'); } catch{} closeModal(); render(); window.scrollTo(0, 0); },
+  'pw-forgot': () => { S.auth = 'forgot'; S.pwSent = null; render(); },
+  'pw-back': () => { S.auth = 'login'; S.pwSent = null; render(); },
+  'pw-change': () => pwChangeModal(false),
   logout: async () => { if(!await askConfirm('Системээс гарах уу?', 'Гарах')) return;
     try{ await sb.auth.signOut({ scope:'local' }); } catch(e){ console.warn(e); }
     try{ sessionStorage.removeItem('pc_module'); } catch{}
@@ -2807,6 +2848,21 @@ document.addEventListener('change', async ev => {
   }
 });
 const FORMS = {
+  'pw-forgot': async f => { const btn = f.querySelector('button[type=submit]'), em = f.email.value.trim().toLowerCase(); btn.disabled = true;
+    const { error } = await sb.auth.resetPasswordForEmail(em, { redirectTo:location.origin + location.pathname });
+    btn.disabled = false; if(error && !/not found|user/i.test(error.message || '')) return toast(pwErr(error), 'bad');
+    S.pwSent = em; render(); },
+  'pw-new': async f => { const why = pwCheck(f); if(why) return toast(why, 'bad'); const btn = f.querySelector('button[type=submit]'); btn.disabled = true;
+    const { data, error } = await sb.auth.updateUser({ password:f.p1.value, data:{ pw_set:true } });
+    btn.disabled = false; if(error) return toast(pwErr(error), 'bad');
+    S.user = data.user; toast('Нууц үг шинэчлэгдлээ'); await start(); },
+  'pw-change': async f => { const why = pwCheck(f); if(why) return toast(why, 'bad'); const btn = f.querySelector('button[type=submit]'); btn.disabled = true;
+    try{
+      const v = await sb.auth.signInWithPassword({ email:S.user.email, password:f.current.value });
+      if(v.error) throw new Error(/invalid|credentials/i.test(v.error.message) ? 'Одоогийн нууц үг буруу байна' : v.error.message);
+      const { data, error } = await sb.auth.updateUser({ password:f.p1.value, data:{ pw_set:true } }); if(error) throw error;
+      S.user = data.user; closeModal(); toast('Нууц үг амжилттай солигдлоо');
+    } catch(e){ toast(pwErr(e), 'bad'); btn.disabled = false; } },
   login: async f => { const btn = f.querySelector('button[type=submit]'); btn.disabled = true;
     const { data, error } = await sb.auth.signInWithPassword({ email:f.email.value.trim(), password:f.password.value });
     btn.disabled = false; if(error){ const m = error.message || ''; return toast(/confirm/i.test(m) ? 'Имэйл баталгаажаагүй байна. Supabase → Authentication → Users дээр Confirm email хийнэ үү.' : /invalid login|credentials/i.test(m) ? 'Имэйл эсвэл нууц үг буруу байна' : 'Нэвтэрч чадсангүй: ' + m, 'bad'); } S.user = data.user; await start(); },
@@ -2887,20 +2943,24 @@ const FORMS = {
     await run(async () => { let row = { email:em }; if(!DEMO){ const { data, error } = await sb.from('app_admins').insert(row).select().single(); if(error) throw error; row = data; } S.admins.push(row); render(); }, 'Админ нэмэгдлээ'); },
   'add-type': async f => { const n = f.name.value.trim(), m = Number(f.months.value)||12; await run(async () => { await dbInsert('training_types', { name:n, validity_months:m }); render(); }, 'Сургалт нэмэгдлээ'); }
 };
-document.addEventListener('submit', ev => { const f = ev.target; if(!f.dataset.form) return; ev.preventDefault(); if(f.dataset.form.startsWith('rc-')) return RC_FORMS[f.dataset.form]?.(f); if(!S.admin && !['login','org-node'].includes(f.dataset.form)) return denied(); if(f.dataset.form === 'org-node' && !canOrg()) return denied(); FORMS[f.dataset.form]?.(f); });
+document.addEventListener('submit', ev => { const f = ev.target; if(!f.dataset.form) return; ev.preventDefault(); if(f.dataset.form.startsWith('rc-')) return RC_FORMS[f.dataset.form]?.(f); if(!S.admin && !['login','org-node','pw-forgot','pw-new','pw-change'].includes(f.dataset.form)) return denied(); if(f.dataset.form === 'org-node' && !canOrg()) return denied(); FORMS[f.dataset.form]?.(f); });
 
 /* ---------- boot ---------- */
 async function start(){
   // Зөвхөн LIF Board-ын бүртгэл (otpclif.mn) энд нэвтрэхгүй
   if(!DEMO && sb){ try{ const r = await sb.rpc('lif_only'); if(r.data === true){ await sb.auth.signOut(); S.user = null; S.auth = 'login'; render(); toast('Энэ бүртгэл зөвхөн LIF Board (otpclif.mn)-д зориулагдсан', 'bad'); return; } }catch(e){} }
   S.ready = false; S.auth = null; render();
-  try{ await loadAll(); reindex(); S.ready = true; render(); }
+  try{ await loadAll(); reindex(); S.ready = true; render(); if(!DEMO && S.user && !S.user.user_metadata?.pw_set && !S._pwAsked){ S._pwAsked = true; setTimeout(() => pwChangeModal(true), 300); } }
   catch(e){ console.error(e); $('#app').innerHTML = `<div class="login"><div class="panel"><div class="panel-body"><h2 style="font-size:16px">Өгөгдөл ачаалж чадсангүй</h2><p class="muted">${esc(e.message||e)}</p><p class="note">setup.sql-ийг Supabase дээр ажиллуулсан эсэх, CONFIG дахь URL, түлхүүр зөв эсэхийг шалгана уу.</p></div></div></div>`; }
 }
 async function boot(){
   if(DEMO) return start();
   if(!sb){ $('#app').innerHTML = '<div class="login"><p>Supabase сан ачаалагдсангүй. Интернэт холболтоо шалгана уу.</p></div>'; return; }
+  sb.auth.onAuthStateChange((ev, ses) => { if(ev === 'PASSWORD_RECOVERY' && ses){ S.user = ses.user; S.ready = false; S.auth = 'recover'; render(); } });
   const { data:{ session } } = await sb.auth.getSession();
+  if(PW_RECOVERY){ try{ history.replaceState(null, '', location.pathname); } catch{}
+    if(session){ S.user = session.user; S.auth = 'recover'; render(); return; }
+    S.auth = 'login'; render(); toast('Нууц үг сэргээх холбоосын хугацаа дууссан байна — дахин оролдоно уу', 'bad'); return; }
   if(!session){ S.auth = 'login'; render(); return; }
   S.user = session.user; start();
 }
