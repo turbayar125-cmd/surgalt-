@@ -16,7 +16,7 @@ const RC_EXT_MIME = { pdf:'application/pdf', txt:'text/plain', doc:'application/
   gif:'image/gif', heic:'image/heic', heif:'image/heif', mp4:'video/mp4', mov:'video/quicktime', webm:'video/webm', '3gp':'video/3gpp' };
 
 const RC = { ready:false, ok:false, missing:false, me:null, members:[], hs:[], atts:[], acks:[], tasks:[], tlog:[], posts:[], pfiles:[],
-  hasTasks:true, hasBoard:true, view:'home', files:[], inAll:false, tf:{ scope:'me', st:'open' }, bArch:false,
+  hasTasks:true, hasBoard:true, hlog:[], inF:'open', outF:'open', view:'home', files:[], inAll:false, tf:{ scope:'me', st:'open' }, bArch:false,
   hf:{ q:'', kind:'all', from:'', to:'' }, urls:{}, loadedAt:0, loading:false, demoId:100 };
 const RC_TST = { new:'Шинэ', doing:'Хийгдэж байна', done:'Дууссан', cancelled:'Цуцалсан' };
 const RC_TCH = { new:'chip-acc', doing:'chip-warn', done:'chip-ok', cancelled:'chip-none' };
@@ -87,7 +87,7 @@ RCI.tasks = RCI.task;
 .rc-hero{background:#16324f;color:#fff;border-radius:14px;padding:20px 24px;display:flex;flex-wrap:wrap;gap:6px 16px;align-items:baseline}
 .rc-hero h1{font-size:22px;color:#fff}
 .rc-hero span{color:#b8c7da;font-size:14px}
-.rc-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.rc-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
 .rc-stat{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px;text-align:left;cursor:pointer;font:inherit;color:inherit;display:flex;align-items:baseline;gap:12px}
 .rc-stat:hover{border-color:var(--faint)}
 .rc-stat b{font-size:32px;line-height:1;font-variant-numeric:tabular-nums;color:var(--c)}
@@ -97,7 +97,7 @@ RCI.tasks = RCI.task;
 .rc-mi:hover{border-color:var(--c)}
 .rc-mi b{display:block;color:var(--c);font-size:15px}
 .rc-mi small{color:var(--muted);font-size:12.5px}
-@media (max-width:620px){.rc-stats{grid-template-columns:1fr}.rc-menu{grid-template-columns:1fr}}
+@media (max-width:620px){.rc-stats{grid-template-columns:1fr 1fr}.rc-menu{grid-template-columns:1fr}}
 .rc-act{display:flex;flex-direction:column}
 .rc-act button{display:flex;gap:12px;align-items:baseline;text-align:left;border:0;border-bottom:1px solid var(--line-2);background:none;padding:10px 2px;cursor:pointer;font:inherit;color:inherit}
 .rc-act button:last-child{border-bottom:0}
@@ -130,7 +130,12 @@ function rcIsRecipient(h, m = RC.me){
     || (h.to_kind === 'dept' && !!m.dept && rcLc(h.to_value) === rcLc(m.dept))
     || (h.to_kind === 'roster' && !!m.roster && rcLc(h.to_value) === rcLc(m.roster) && (!h.to_dept || rcLc(h.to_dept) === rcLc(m.dept)));
 }
-const rcPending = () => RC.hs.filter(h => rcIsRecipient(h) && !rcAcked(h));
+const rcIsOpen = h => (h.status || 'open') === 'open';
+const rcOverdue = h => rcIsOpen(h) && !!h.due_date && h.due_date < todayStr();
+const rcHlogOf = id => RC.hlog.filter(l => l.handover_id === id).sort((a, b) => a.at.localeCompare(b.at));
+const rcPending = () => RC.hs.filter(h => rcIsRecipient(h) && rcIsOpen(h));           // надад ирсэн, нээлттэй
+const rcDoneForMe = () => RC.hs.filter(h => rcIsRecipient(h) && !rcIsOpen(h));
+const rcHoFilter = (list, f) => f === 'all' ? list : list.filter(h => f === 'open' ? rcIsOpen(h) : !rcIsOpen(h));
 const rcTime = iso => { const d = new Date(iso); return `${fmtDate(ymd(d))} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const rcSize = b => b == null ? '' : b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
 const rcWho = (name, dept, roster) => esc(name || '') + (dept || roster ? ` <span class="faint">(${esc([dept, roster ? 'Roster ' + roster : ''].filter(Boolean).join(' · '))})</span>` : '');
@@ -141,7 +146,7 @@ const rcKind = m => m.startsWith('image/') ? 'img' : m.startsWith('video/') ? 'v
 /* ---------- ачаалах ---------- */
 // loadAll() дуусахад дуудагдана: хэрэглэгч ээлж солилтын эрхтэй эсэхийг тогтооно
 async function rcInit(){
-  Object.assign(RC, { ready:false, ok:false, missing:false, me:null, members:[], hs:[], atts:[], acks:[], tasks:[], tlog:[], posts:[], pfiles:[], view:'home', files:[], urls:{}, loadedAt:0, loading:false });
+  Object.assign(RC, { ready:false, ok:false, missing:false, me:null, members:[], hs:[], atts:[], acks:[], tasks:[], tlog:[], posts:[], pfiles:[], hlog:[], view:'home', files:[], urls:{}, loadedAt:0, loading:false });
   if(DEMO){ rcSeedDemo(); RC.ok = RC.ready = true; return; }
   const r = await sb.from('rc_members').select('*').eq('email', rcEmail()).maybeSingle();
   if(r.error){ console.warn('rc_members:', r.error.message); RC.missing = true; RC.ready = true; return; }
@@ -160,11 +165,12 @@ async function rcLoad(){
     sb.from('rc_handovers').select('*').order('created_at', { ascending:false }).limit(2000)
   ]);
   if(m.error) throw m.error; if(h.error) throw h.error;
-  const ids = h.data.map(x => x.id), atts = [], acks = [];
+  const ids = h.data.map(x => x.id), atts = [], acks = [], hlog = [];
   for(let i = 0; i < ids.length; i += 200){
     const sl = ids.slice(i, i + 200);
     const [a, k] = await Promise.all([sb.from('rc_attachments').select('*').in('handover_id', sl), sb.from('rc_acks').select('*').in('handover_id', sl)]);
     if(a.error) throw a.error; if(k.error) throw k.error; atts.push(...a.data); acks.push(...k.data);
+    const l = await sb.from('rc_handover_log').select('*').in('handover_id', sl); if(!l.error) hlog.push(...l.data); // хуучин санд хүснэгт байхгүй байж болно
   }
   // Task, Board (shift_setup.sql-ийн шинэ хэсэг ажиллаагүй бол нуугдана)
   const missing = e => e && /rc_tasks|rc_posts|rc_task_log|rc_post_files|schema cache|does not exist/i.test(e.message || '');
@@ -177,7 +183,7 @@ async function rcLoad(){
   const tasks = t.data || [], posts = po.data || [], tlog = [], pfiles = [];
   for(let i = 0; i < tasks.length; i += 200){ const r = await sb.from('rc_task_log').select('*').in('task_id', tasks.slice(i, i + 200).map(x => x.id)); if(r.error) throw r.error; tlog.push(...r.data); }
   for(let i = 0; i < posts.length; i += 200){ const r = await sb.from('rc_post_files').select('*').in('post_id', posts.slice(i, i + 200).map(x => x.id)); if(r.error) throw r.error; pfiles.push(...r.data); }
-  Object.assign(RC, { members:m.data, hs:h.data, atts, acks, tasks, tlog, posts, pfiles, loadedAt:Date.now() });
+  Object.assign(RC, { members:m.data, hs:h.data, atts, acks, hlog, tasks, tlog, posts, pfiles, loadedAt:Date.now() });
   const me = m.data.find(x => x.email === rcEmail()); if(me) RC.me = me.active ? me : null;
 }
 async function rcRefresh(quiet){
@@ -225,13 +231,11 @@ function viewShift(){
 }
 
 function rcStatusChip(h){
-  const n = rcAcksOf(h.id).length;
-  if(rcIsRecipient(h) && !rcAcked(h)) return '<span class="chip chip-bad">Батлаагүй</span>';
-  if(n) return `<span class="chip chip-ok">Батлагдсан${h.to_kind !== 'person' && n > 1 ? ' · ' + n : ''}</span>`;
-  return '<span class="chip chip-warn">Хүлээгдэж байна</span>';
+  const due = h.due_date ? `<span class="chip ${rcOverdue(h) ? 'chip-bad' : 'chip-plain'}" title="Дуусгах хугацаа">${rcOverdue(h) ? 'Хэтэрсэн · ' : 'Хугацаа · '}${fmtDate(h.due_date)}</span>` : '';
+  return due + (rcIsOpen(h) ? '<span class="chip chip-bad">Open</span>' : '<span class="chip chip-ok">Completed</span>');
 }
 function rcRow(h){
-  const na = rcAttsOf(h.id).length, unread = rcIsRecipient(h) && !rcAcked(h);
+  const na = rcAttsOf(h.id).length, unread = rcIsRecipient(h) && rcIsOpen(h);
   return `<button class="rc-row ${unread ? 'unread' : ''}" data-act="rc-open" data-id="${h.id}">
     <span><span class="t">${esc(h.subject)}</span><br><span class="m">${rcWho(h.from_name, h.from_dept, h.from_roster)} → <b>${esc(h.to_label || h.to_value)}</b> · ${rcTime(h.created_at)}</span></span>
     <span class="r">${na ? `<span class="chip chip-plain" title="Хавсралт">${RCI.clip} ${na}</span>` : ''}${rcStatusChip(h)}</span></button>`;
@@ -245,12 +249,12 @@ function rcListHtml(list, empty){
 const rcHead = (title, sub, actions = '') => `<div class="page-head"><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div><div class="actions"><button class="btn" data-act="rc-refresh" title="Шинэчлэх">${RCI.ref}<span>Шинэчлэх</span></button>${actions}</div></div>`;
 
 function rcHome(){
-  const me = RC.me, pend = rcPending(), mine = rcMyTasks(), unread = rcUnreadPosts();
+  const me = RC.me, pend = rcPending(), done = rcDoneForMe(), sentOpen = RC.hs.filter(h => rcIsMine(h) && rcIsOpen(h)), mine = rcMyTasks(), unread = rcUnreadPosts();
   const first = me ? esc(me.full_name.split(/\s+/).slice(-1)[0]) : '';
   const mi = (v, t, sub, c, ic) => `<button class="rc-mi" style="--c:${c}" data-act="rc-nav" data-v="${v}">${ic}<span><b>${t}</b><small>${sub}</small></span></button>`;
-  const st = (n, l, v, c) => `<button class="rc-stat" style="--c:${c}" data-act="rc-nav" data-v="${v}"><b>${n}</b><span>${l}</span></button>`;
+  const st = (n, l, v, c, f) => `<button class="rc-stat" style="--c:${c}" data-act="rc-nav" data-v="${v}" ${f ? `data-f="${f}"` : ''}><b>${n}</b><span>${l}</span></button>`;
   return `<div class="rc-hero"><h1>Тавтай морил${first ? ', ' + first : ''}!</h1><span>Different shifts. One team. · Өөр ээлж, нэг баг.</span></div>
-  <div class="rc-stats">${st(pend.length, 'Шинэ handover', 'in', '#2563eb')}${RC.hasTasks ? st(mine.length, 'Миний ажил', 'tasks', '#15803d') : ''}${RC.hasBoard ? st(unread.length, 'Шинэ мэдээлэл', 'board', '#c2410c') : ''}</div>
+  <div class="rc-stats">${st(pend.length, 'Open — танд', 'in', '#dc2626', 'open')}${st(done.length, 'Completed — танд', 'in', '#15803d', 'done')}${st(sentOpen.length, 'Open — таны илгээсэн', 'out', '#b45309', 'open')}${RC.hasTasks ? st(mine.length, 'Миний ажил', 'tasks', '#15803d') : ''}${RC.hasBoard ? st(unread.length, 'Шинэ мэдээлэл', 'board', '#c2410c') : ''}</div>
   <div class="rc-menu">
     ${mi(pend.length ? 'in' : 'new', 'Handover', 'Ээлж хүлээлцэх мэдээлэл үлдээх', '#2563eb', RCI.ho)}
     ${RC.hasTasks ? mi('tasks', 'Task Assignment', 'Ажил даалгах, гүйцэтгэл хянах', '#15803d', RCI.task) : ''}
@@ -258,7 +262,7 @@ function rcHome(){
     ${mi('hist', 'History', 'Өмнөх мэдээлэл, ажлын түүх харах', '#7c3aed', RCI.hist)}
   </div>
   ${!RC.hasTasks || !RC.hasBoard ? `<p class="note">${S.admin ? 'Task Assignment, Information Board-ыг нээхийн тулд Supabase дээр шинэ shift_setup.sql-ийг дахин ажиллуулна уу.' : ''}</p>` : ''}
-  ${pend.length ? `<section class="panel"><div class="panel-head"><h2>Батлах шаардлагатай handover</h2></div><div class="panel-body"><div class="rc-list">${pend.map(rcRow).join('')}</div></div></section>` : ''}
+  ${pend.length ? `<section class="panel"><div class="panel-head"><h2>Танд ирсэн Open handover</h2></div><div class="panel-body"><div class="rc-list">${[...pend].sort((a, b) => String(a.due_date || '9999').localeCompare(String(b.due_date || '9999'))).map(rcRow).join('')}</div></div></section>` : ''}
   <section class="panel"><div class="panel-head"><h2>Recent Activity — сүүлийн үйл ажиллагаа</h2><button class="btn btn-sm" data-act="rc-refresh">${RCI.ref} Шинэчлэх</button></div><div class="panel-body">${rcActivityHtml(10)}</div></section>`;
 }
 // Сүүлийн үйл ажиллагаа: handover, баталгаа, ажил, төлөв, мэдээ
@@ -266,6 +270,7 @@ function rcActivity(){
   const out = [], hs = new Map(RC.hs.map(h => [h.id, h])), ts = new Map(RC.tasks.map(t => [t.id, t]));
   for(const h of RC.hs) out.push({ at:h.created_at, act:'rc-open', id:h.id, tx:`<b>${esc(h.from_name)}</b> handover илгээлээ → ${esc(h.to_label || h.to_value)}: ${esc(h.subject)}` });
   for(const a of RC.acks){ const h = hs.get(a.handover_id); if(h) out.push({ at:a.acked_at, act:'rc-open', id:h.id, tx:`<b>${esc(a.name || a.email)}</b> хүлээн авснаа баталлаа: ${esc(h.subject)}` }); }
+  for(const l of RC.hlog){ const h = hs.get(l.handover_id); if(h && l.action !== 'comment') out.push({ at:l.at, act:'rc-open', id:h.id, tx:`<b>${esc(l.name || l.email)}</b> ${l.action === 'close' ? 'хаалаа (Completed)' : 'дахин нээлээ (Open)'}: ${esc(h.subject)}` }); }
   for(const t of RC.tasks) out.push({ at:t.created_at, act:'rc-task', id:t.id, tx:`<b>${esc(t.from_name)}</b> ажил даалгалаа → ${esc(t.to_label || t.to_value)}: ${esc(t.title)}` });
   for(const l of RC.tlog){ const t = ts.get(l.task_id); if(t && l.status) out.push({ at:l.at, act:'rc-task', id:t.id, tx:`<b>${esc(l.name || l.email)}</b>: ${esc(t.title)} → ${RC_TST[l.status]}` }); }
   for(const p of RC.posts) if(!p.archived) out.push({ at:p.created_at, act:'rc-nav', v:'board', tx:`<b>${esc(p.author_name)}</b> мэдээ нийтэллээ: ${esc(p.title)}` });
@@ -317,6 +322,7 @@ function rcNew(){
       <div class="field"><label for="rc-subj">Гарчиг</label><input class="inp" id="rc-subj" name="subject" required maxlength="300" value="Ээлж хүлээлцэх${me?.roster ? ' — Roster ' + esc(me.roster) : ''}"></div>
       <div class="field"><label for="rc-date">Ээлжийн огноо</label><input class="inp" id="rc-date" name="shift_date" type="date" required value="${todayStr()}"></div>
     </div>
+    <div class="grid2"><div class="field"><label for="rc-due">Дуусгах хугацаа</label><input class="inp" id="rc-due" name="due_date" type="date" required min="${todayStr()}" value="${addDays(todayStr(), 1)}"></div><div></div></div>
     <div class="field"><label for="rc-done">Гүйцэтгэсэн ажил</label><textarea class="inp" id="rc-done" name="done" placeholder="Энэ ээлжинд хийж дууссан ажлууд"></textarea></div>
     <div class="field"><label for="rc-pend">Үргэлжлүүлэх ажил</label><textarea class="inp" id="rc-pend" name="pending" placeholder="Дараагийн ээлж үргэлжлүүлэх, дуусаагүй ажил"></textarea></div>
     <div class="field"><label for="rc-info">Анхаарах чухал мэдээлэл</label><textarea class="inp" id="rc-info" name="info" placeholder="Аюулгүй ажиллагаа, тусгаарлалт, эвдрэл, хүлээгдэж буй зүйл…"></textarea></div>
@@ -362,13 +368,13 @@ async function rcSend(f){
   if(!v) return toast('Хүлээн авагчаа сонгоно уу', 'bad');
   const subject = f.subject.value.trim(); if(!subject) return toast('Гарчиг бичнэ үү', 'bad');
   const tg = rcTarget(kind, v), to_label = tg.to_label;
-  const row = { to_kind:kind, ...tg, subject, shift_date:f.shift_date.value || todayStr(),
+  const row = { to_kind:kind, ...tg, subject, shift_date:f.shift_date.value || todayStr(), due_date:f.due_date.value || null,
     done:f.done.value.trim() || null, pending:f.pending.value.trim() || null, info:f.info.value.trim() || null };
   if(!row.done && !row.pending && !row.info && !RC.files.length) return toast('Ядаж нэг талбар бөглөнө үү', 'bad');
   const btn = $('#rc-send'); btn.disabled = true; btn.textContent = 'Илгээж байна…';
   const failed = []; let h;
   try{
-    if(DEMO){ const me = RC.me || {}; h = { ...row, id:++RC.demoId, created_at:new Date().toISOString(), from_email:rcEmail(), from_name:me.full_name || rcEmail(), from_dept:me.dept, from_roster:me.roster }; RC.hs.unshift(h); }
+    if(DEMO){ const me = RC.me || {}; h = { ...row, id:++RC.demoId, created_at:new Date().toISOString(), status:'open', from_email:rcEmail(), from_name:me.full_name || rcEmail(), from_dept:me.dept, from_roster:me.roster }; RC.hs.unshift(h); }
     else { const { data, error } = await sb.from('rc_handovers').insert(row).select().single(); if(error) throw error; h = data; RC.hs.unshift(h); }
     failed.push(...await rcUploadAll(String(h.id), 'rc_attachments', 'handover_id', h.id, RC.atts, btn));
   } catch(e){ console.error(e); btn.disabled = false; btn.textContent = 'Илгээх'; return toast(errMsg(e), 'bad'); }
@@ -396,22 +402,27 @@ async function rcUploadAll(prefix, table, fk, id, list, btn){
   return failed;
 }
 
+function rcFTabs(key, list){
+  const n = f => rcHoFilter(list, f).length, cur = RC[key];
+  const b = (f, l, cls) => `<button class="btn btn-sm ${cur === f ? 'btn-primary' : ''}" data-act="rc-hof" data-k="${key}" data-v="${f}"${cur === f && cls ? ` style="background:var(--${cls});border-color:var(--${cls})"` : ''}>${l} (${n(f)})</button>`;
+  return `<div class="toolbar"><span style="display:flex;gap:6px;flex-wrap:wrap">${b('open', 'Open', 'bad')}${b('done', 'Completed', 'ok')}${b('all', 'Бүгд')}</span></div>`;
+}
 function rcIn(){
-  const all = RC.hs.filter(rcIsRecipient), list = RC.inAll ? all : all.filter(h => !rcAcked(h));
-  return `${rcHead('Handover', 'Танд, таны ээлж эсвэл албанд ирсэн мэдээлэл')}${rcHoTabs()}
-  <div class="toolbar"><span style="display:flex;gap:6px"><button class="btn btn-sm ${!RC.inAll ? 'btn-primary' : ''}" data-act="rc-inall" data-v="0">Батлаагүй (${all.filter(h => !rcAcked(h)).length})</button><button class="btn btn-sm ${RC.inAll ? 'btn-primary' : ''}" data-act="rc-inall" data-v="1">Бүгд (${all.length})</button></span></div>
-  ${rcListHtml(list, RC.inAll ? 'Танд ирсэн handover алга.' : 'Батлах шаардлагатай handover алга.')}`;
+  const all = RC.hs.filter(h => rcIsRecipient(h));
+  return `${rcHead('Handover', 'Танд, таны ээлж эсвэл албанд ирсэн ажил — хийгээд хаана')}${rcHoTabs()}${rcFTabs('inF', all)}
+  ${rcListHtml(rcHoFilter(all, RC.inF), RC.inF === 'open' ? 'Танд нээлттэй handover алга.' : 'Handover алга.')}`;
 }
 function rcOut(){
-  return `${rcHead('Handover', 'Таны илгээсэн мэдээлэл, хүлээн авсан эсэх')}${rcHoTabs()}${rcListHtml(RC.hs.filter(rcIsMine), 'Та одоогоор handover илгээгээгүй байна.')}`;
+  const all = RC.hs.filter(rcIsMine);
+  return `${rcHead('Handover', 'Таны илгээсэн ажил — хүлээн авагч хаасан эсэх')}${rcHoTabs()}${rcFTabs('outF', all)}${rcListHtml(rcHoFilter(all, RC.outF), RC.outF === 'open' ? 'Нээлттэй handover алга.' : 'Handover алга.')}`;
 }
 // Түүх: handover, ажил, мэдээ нэг дор
 function rcHistItems(){
   const f = RC.hf, q = rcLc(f.q), k = f.kind, out = [];
   const inRange = d => (!f.from || d >= f.from) && (!f.to || d <= f.to);
   const hit = arr => !q || arr.some(v => rcLc(v).includes(q));
-  if(['all','ho','in','out','na'].includes(k)) for(const h of RC.hs){
-    if((k === 'in' && !rcIsRecipient(h)) || (k === 'out' && !rcIsMine(h)) || (k === 'na' && rcAcksOf(h.id).length)) continue;
+  if(['all','ho','in','out','na','hopen','hdone'].includes(k)) for(const h of RC.hs){
+    if((k === 'in' && !rcIsRecipient(h)) || (k === 'out' && !rcIsMine(h)) || (k === 'na' && rcAcksOf(h.id).length) || (k === 'hopen' && !rcIsOpen(h)) || (k === 'hdone' && rcIsOpen(h))) continue;
     const d = h.shift_date || ymd(new Date(h.created_at));
     if(inRange(d) && hit([h.subject, h.done, h.pending, h.info, h.from_name, h.from_dept, h.from_roster, h.to_label, ...rcAttsOf(h.id).map(a => a.name), ...rcAcksOf(h.id).map(a => a.name)]))
       out.push({ d, at:h.created_at, html:rcRow(h) });
@@ -438,7 +449,7 @@ function rcHist(){
   return `${rcHead('History', 'Өмнөх мэдээлэл, ажлын түүх — устгагдахгүй, хэн хэзээ юу хийснийг хадгална')}
   <div class="toolbar">
     <input class="inp search" type="search" placeholder="Хайх: ажил, нэр, файл…" value="${esc(f.q)}" data-rch="q" aria-label="Хайх">
-    <select class="inp" data-rch="kind" aria-label="Төрөл">${o('all', 'Бүгд')}${o('ho', 'Handover')}${RC.me ? o('in', 'Handover — надад ирсэн') + o('out', 'Handover — миний илгээсэн') : ''}${o('na', 'Handover — батлагдаагүй')}${RC.hasTasks ? o('task', 'Ажил') + o('tdone', 'Ажил — дууссан') : ''}${RC.hasBoard ? o('post', 'Мэдээлэл') : ''}</select>
+    <select class="inp" data-rch="kind" aria-label="Төрөл">${o('all', 'Бүгд')}${o('ho', 'Handover')}${RC.me ? o('in', 'Handover — надад ирсэн') + o('out', 'Handover — миний илгээсэн') : ''}${o('hopen', 'Handover — Open')}${o('hdone', 'Handover — Completed')}${o('na', 'Handover — хүлээн аваагүй')}${RC.hasTasks ? o('task', 'Ажил') + o('tdone', 'Ажил — дууссан') : ''}${RC.hasBoard ? o('post', 'Мэдээлэл') : ''}</select>
     <input class="inp" type="date" value="${esc(f.from)}" data-rch="from" aria-label="Эхлэх огноо" style="flex:0 1 150px">
     <input class="inp" type="date" value="${esc(f.to)}" data-rch="to" aria-label="Дуусах огноо" style="flex:0 1 150px">
   </div>
@@ -592,15 +603,20 @@ function rcAfter(){
 
 /* ---------- дэлгэрэнгүй ---------- */
 function rcDetailBody(h){
-  const atts = rcAttsOf(h.id), acks = rcAcksOf(h.id), canAck = rcIsRecipient(h) && !rcAcked(h);
+  const atts = rcAttsOf(h.id), acks = rcAcksOf(h.id), canAck = rcIsRecipient(h) && !rcAcked(h) && rcIsOpen(h), logs = rcHlogOf(h.id);
+  const canClose = rcIsOpen(h) && (rcIsRecipient(h) || rcIsLead()), canReopen = !rcIsOpen(h) && (rcIsMine(h) || rcIsLead());
   const sec = (t, v) => v ? `<div class="rc-sec"><h3>${t}</h3><p>${linkify(v)}</p></div>` : '';
   return `<div class="rc-det">
+    <div class="chips-row" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${rcStatusChip(h)}${!rcIsOpen(h) && h.closed_by ? `<span class="muted" style="font-size:13px">Хаасан: <b>${esc(h.closed_by)}</b> · ${rcTime(h.closed_at)}${h.close_note ? ' — ' + esc(h.close_note) : ''}</span>` : ''}</div>
     <div class="rc-meta"><span>Илгээсэн: <b>${rcWho(h.from_name, h.from_dept, h.from_roster)}</b></span><span>Хэнд: <b>${esc(h.to_label || h.to_value)}</b></span><span>Ээлж: <b>${fmtDate(h.shift_date)}</b></span><span>${rcTime(h.created_at)}</span></div>
     ${sec('Гүйцэтгэсэн ажил', h.done)}${sec('Үргэлжлүүлэх ажил', h.pending)}${sec('Анхаарах чухал мэдээлэл', h.info)}
     ${atts.length ? `<div class="rc-sec"><h3>Хавсралт (${atts.length})</h3>${rcAttGrid(atts)}</div>` : ''}
     ${RC.hasTasks && RC.me && h.pending ? `<div><button class="btn" data-act="rc-ho-task" data-id="${h.id}">${RCI.task} Үргэлжлүүлэх ажлаас даалгавар үүсгэх</button>${RC.tasks.filter(t => t.handover_id === h.id).map(t => ` <button class="btn btn-sm" data-act="rc-task" data-id="${t.id}">${esc(t.title)} · ${RC_TST[t.status]}</button>`).join('')}</div>` : ''}
     <div class="rc-sec"><h3>Хүлээн авалтын баталгаа</h3><div class="rc-ack">${acks.length ? acks.map(a => `<div class="rc-ack-i"><span class="chip chip-ok">${esc(a.name || a.email)}</span><span class="faint">${rcTime(a.acked_at)}</span>${a.note ? `<span>${esc(a.note)}</span>` : ''}</div>`).join('') : '<p class="note">Одоогоор хэн ч баталгаажуулаагүй.</p>'}</div></div>
-    ${canAck ? `<div class="rc-ack-box"><div class="field"><label for="rc-ack-note">Тэмдэглэл (заавал биш)</label><input class="inp" id="rc-ack-note" maxlength="300" placeholder="Жишээ: Ойлголоо, үргэлжлүүлж байна"></div><button class="btn btn-primary rc-big" style="background:var(--ok);border-color:var(--ok)" data-act="rc-ack" data-id="${h.id}">Хүлээн авснаа батлах</button></div>` : ''}
+    ${logs.length ? `<div class="rc-sec"><h3>Явц</h3><div class="rc-tlog">${logs.map(l => `<div><span class="faint">${rcTime(l.at)}</span> · <b>${esc(l.name || l.email)}</b> ${l.action === 'close' ? '→ <span style="color:var(--ok);font-weight:600">Completed</span>' : l.action === 'reopen' ? '→ <span style="color:var(--bad);font-weight:600">Open</span> (дахин нээсэн)' : ''}${l.note ? ': ' + esc(l.note) : ''}</div>`).join('')}</div></div>` : ''}
+    ${canClose || canReopen || canAck ? `<div class="rc-ack-box" style="${canReopen ? 'background:var(--bad-soft)' : ''}">
+      ${canClose || canReopen ? `<div class="field"><label for="rc-close-note">${canReopen ? 'Дахин нээх шалтгаан' : 'Хийсэн ажлын тэмдэглэл (заавал биш)'}</label><input class="inp" id="rc-close-note" maxlength="500" placeholder="${canReopen ? 'Жишээ: Хашлагын нэг хэсэг дутуу байна' : 'Жишээ: Хашлагыг сольж, зургийг хавсаргав'}"></div>` : ''}
+      <div class="rc-tabs">${canClose ? `<button class="btn btn-primary rc-big" style="background:var(--ok);border-color:var(--ok)" data-act="rc-hclose" data-a="close" data-id="${h.id}">Ажил дууссан — хаах</button>` : ''}${canReopen ? `<button class="btn btn-danger rc-big" data-act="rc-hclose" data-a="reopen" data-id="${h.id}">Дахин нээх (Open)</button>` : ''}${canAck ? `<button class="btn rc-big" data-act="rc-ack" data-id="${h.id}">Хүлээн авлаа</button>` : ''}</div></div>` : ''}
   </div>`;
 }
 function rcShow(id){
@@ -667,7 +683,7 @@ function rcParseBulk(txt){
 /* ---------- үйлдлүүд ---------- */
 const RC_VIEWS = { home:rcHome, new:rcNew, in:rcIn, out:rcOut, tasks:rcTasks, board:rcBoard, hist:rcHist, members:rcMembers };
 const RC_ACT = {
-  'rc-nav': async a => { const v = a.dataset.v; if(RC.view === 'new' && v !== 'new' && RC.files.length && !await askConfirm('Сонгосон файлууд хадгалагдахгүй. Энэ хуудаснаас гарах уу?', 'Гарах')) return; if(!(v === 'new' && RC.view === 'new')) RC.files = []; RC.view = v; render(); window.scrollTo(0, 0); },
+  'rc-nav': async a => { const v = a.dataset.v; if(a.dataset.f){ if(v === 'in') RC.inF = a.dataset.f; if(v === 'out') RC.outF = a.dataset.f; } if(RC.view === 'new' && v !== 'new' && RC.files.length && !await askConfirm('Сонгосон файлууд хадгалагдахгүй. Энэ хуудаснаас гарах уу?', 'Гарах')) return; if(!(v === 'new' && RC.view === 'new')) RC.files = []; RC.view = v; render(); window.scrollTo(0, 0); },
   'rc-refresh': async a => { a.disabled = true; await rcRefresh(); toast('Шинэчлэгдлээ'); },
   'rc-open': a => rcShow(Number(a.dataset.id)),
   'rc-task': a => rcShowTask(Number(a.dataset.id)),
@@ -705,13 +721,29 @@ const RC_ACT = {
     if(ok) render(); else a.disabled = false;
   },
   'rc-inall': a => { RC.inAll = a.dataset.v === '1'; render(); },
+  'rc-hof': a => { RC[a.dataset.k] = a.dataset.v; render(); },
+  'rc-hclose': async a => {
+    const id = Number(a.dataset.id), act = a.dataset.a, note = $('#rc-close-note')?.value.trim() || null;
+    if(act === 'reopen' && !note) return toast('Дахин нээх шалтгаанаа бичнэ үү', 'bad');
+    if(act === 'close' && !await askConfirm('Ажил дууссан гэж хааж, Completed болгох уу?', 'Хаах')) return;
+    a.disabled = true;
+    const ok = await run(async () => {
+      const h = RC.hs.find(x => x.id === id);
+      if(DEMO){ const me = RC.me || {}; RC.hlog.push({ id:++RC.demoId, handover_id:id, at:new Date().toISOString(), email:rcEmail(), name:me.full_name, action:act, note });
+        Object.assign(h, act === 'close' ? { status:'completed', closed_at:new Date().toISOString(), closed_by:me.full_name, close_note:note } : { status:'open', closed_at:null, closed_by:null, close_note:null }); return true; }
+      const { data, error } = await sb.from('rc_handover_log').insert({ handover_id:id, action:act, note }).select().single(); if(error) throw error; RC.hlog.push(data);
+      const r = await sb.from('rc_handovers').select('*').eq('id', id).single(); if(r.error) throw r.error; Object.assign(h, r.data); return true;
+    }, act === 'close' ? 'Хаагдлаа — Completed' : 'Дахин нээгдлээ — Open');
+    if(!ok){ a.disabled = false; return; }
+    $('#modal-root .m-body').innerHTML = rcDetailBody(RC.hs.find(x => x.id === id)); rcFillUrls(); render();
+  },
   'rc-unfile': a => { RC.files.splice(Number(a.dataset.i), 1); $('#rc-files').innerHTML = rcFileChips(); },
   'rc-ack': async a => {
-    const id = Number(a.dataset.id), note = $('#rc-ack-note')?.value.trim() || null; a.disabled = true;
+    const id = Number(a.dataset.id), note = null; a.disabled = true;
     const r = await run(async () => {
       if(DEMO){ const me = RC.me || {}; RC.acks.push({ id:++RC.demoId, handover_id:id, email:rcEmail(), name:me.full_name, note, acked_at:new Date().toISOString() }); return true; }
       const { data, error } = await sb.from('rc_acks').insert({ handover_id:id, note }).select().single(); if(error) throw error; RC.acks.push(data); return true;
-    }, 'Хүлээн авснаа баталлаа');
+    }, 'Хүлээн авснаа тэмдэглэлээ');
     if(!r){ a.disabled = false; return; }
     const h = RC.hs.find(x => x.id === id); $('#modal-root .m-body').innerHTML = rcDetailBody(h); rcFillUrls(); render();
   },
@@ -766,9 +798,9 @@ function rcSeedDemo(){
     { email:'bold@premiumconcrete.mn', full_name:'Н.Болд', dept:'BP', roster:null, role:'lead', active:true }];
   const d = (h, back = 0) => { const x = new Date(); x.setDate(x.getDate() - back); x.setHours(h, 5, 0, 0); return x.toISOString(); };
   RC.hs = [
-    { id:3, created_at:d(7), shift_date:todayStr(), from_email:'temuulen@premiumconcrete.mn', from_name:'Г.Тэмүүлэн', from_dept:'BP', from_roster:'A', to_kind:'roster', to_value:'B', to_dept:'BP', to_label:'BP · Roster B', subject:'Ээлж хүлээлцэх — Roster A', done:'Ажлын талбайн үзлэг дууссан.\nСилос №2-ын түвшин шалгасан.', pending:'Хамгаалалтын хашлагын сайжруулалтыг үргэлжлүүлэх.', info:'Засварын талбайд түр тусгаарлалт хийсэн. Түлхүүр хяналтын самбарт.' },
-    { id:2, created_at:d(6, 0), shift_date:todayStr(), from_email:'enkhjin@premiumconcrete.mn', from_name:'О.Энхжин', from_dept:'MT', from_roster:'A', to_kind:'dept', to_value:'BP', to_dept:null, to_label:'BP алба', subject:'Насос №3 засвар', done:'Битүүмжлэл сольсон.', pending:'Туршилтын ажиллагааг 2 цаг хянах.', info:'Даралт 4 бар-аас хэтрэхгүй байх.' },
-    { id:1, created_at:d(19, 1), shift_date:addDays(todayStr(), -1), from_email:'demo@premiumconcrete.mn', from_name:'Б.Бат', from_dept:'BP', from_roster:'B', to_kind:'roster', to_value:'C', to_dept:'BP', to_label:'BP · Roster C', subject:'Ээлж хүлээлцэх — Roster B', done:'Агуулахын тооллого дууссан.', pending:'Бараа хүлээн авалт — 2 машин.', info:'Хаалга №2 гацдаг.' }
+    { id:3, created_at:d(7), shift_date:todayStr(), from_email:'temuulen@premiumconcrete.mn', from_name:'Г.Тэмүүлэн', from_dept:'BP', from_roster:'A', to_kind:'roster', to_value:'B', to_dept:'BP', to_label:'BP · Roster B', status:'open', due_date:addDays(todayStr(), -1), subject:'Ээлж хүлээлцэх — Roster A', done:'Ажлын талбайн үзлэг дууссан.\nСилос №2-ын түвшин шалгасан.', pending:'Хамгаалалтын хашлагын сайжруулалтыг үргэлжлүүлэх.', info:'Засварын талбайд түр тусгаарлалт хийсэн. Түлхүүр хяналтын самбарт.' },
+    { id:2, created_at:d(6, 0), shift_date:todayStr(), from_email:'enkhjin@premiumconcrete.mn', from_name:'О.Энхжин', from_dept:'MT', from_roster:'A', to_kind:'dept', to_value:'BP', to_dept:null, to_label:'BP алба', status:'open', due_date:addDays(todayStr(), 2), subject:'Насос №3 засвар', done:'Битүүмжлэл сольсон.', pending:'Туршилтын ажиллагааг 2 цаг хянах.', info:'Даралт 4 бар-аас хэтрэхгүй байх.' },
+    { id:1, created_at:d(19, 1), shift_date:addDays(todayStr(), -1), from_email:'demo@premiumconcrete.mn', from_name:'Б.Бат', from_dept:'BP', from_roster:'B', to_kind:'roster', to_value:'C', to_dept:'BP', to_label:'BP · Roster C', status:'completed', due_date:todayStr(), closed_by:'Д.Сараа', closed_at:new Date().toISOString(), close_note:'Бараа хүлээн авлаа', subject:'Ээлж хүлээлцэх — Roster B', done:'Агуулахын тооллого дууссан.', pending:'Бараа хүлээн авалт — 2 машин.', info:'Хаалга №2 гацдаг.' }
   ];
   RC.atts = [{ id:11, handover_id:3, path:'3/demo.pdf', name:'uzleg_hudas.pdf', size:320000, mime:'application/pdf', created_at:d(7) }];
   RC.urls['3/demo.pdf'] = { url:URL.createObjectURL(new Blob(['Демо файл'], { type:'text/plain' })), exp:Infinity };
