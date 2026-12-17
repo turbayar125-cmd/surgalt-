@@ -262,7 +262,7 @@ const rcHead = (title, sub, actions = '') => `<div class="page-head"><div><h1>${
 
 function rcHome(){
   const me = RC.me, pend = rcPending(), done = rcDoneForMe(), sentOpen = RC.hs.filter(h => rcIsMine(h) && rcSt(h) === 'open'), mine = rcMyTasks(), unread = rcUnreadPosts();
-  const first = me ? esc(me.full_name.split(/\s+/).slice(-1)[0]) : '';
+  const first = me ? esc(me.full_name.trim().split(/\s+/)[0]) : ''; // нэр: «First Last» — эхний үг
   const mi = (v, t, sub, c, ic) => `<button class="rc-mi" style="--c:${c}" data-act="rc-nav" data-v="${v}">${ic}<span><b>${t}</b><small>${sub}</small></span></button>`;
   const st = (n, l, v, c, f) => `<button class="rc-stat" style="--c:${c}" data-act="rc-nav" data-v="${v}" ${f ? `data-f="${f}"` : ''}><b>${n}</b><span>${l}</span></button>`;
   return `<div class="rc-hero"><h1>Тавтай морил${first ? ', ' + first : ''}!</h1><span>Different shifts. One team. · Өөр ээлж, нэг баг.</span></div>
