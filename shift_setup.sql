@@ -12,7 +12,7 @@ create table if not exists public.rc_members (
   email            text primary key check (email = lower(trim(email))),
   full_name        text not null,
   dept             text,                       -- BP, CP, MT …
-  roster           text,                       -- A, B, C, D …
+  roster           text,                       -- A, B, C, C1
   role             text not null default 'member' check (role in ('member','lead')),  -- lead: бүх handover-ыг харна
   training_access  boolean not null default false,  -- false бол сургалтын хэсгийг харахгүй
   active           boolean not null default true,
