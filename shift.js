@@ -215,6 +215,8 @@ span.rc-its{display:inline-block;width:auto}
 .rc-irow{display:flex;gap:8px;align-items:center}
 .rc-irow-w{display:flex;flex-direction:column;gap:4px}
 .rc-irow-f{white-space:nowrap;flex:none;cursor:pointer;min-height:40px}
+.rc-irow-st{flex:none;width:auto!important;white-space:nowrap}
+.rc-irow-st[hidden]{display:none!important}
 .rc-irow-c{padding-left:70px}
 .rc-irow-c:empty{display:none}
 @media (max-width:620px){.rc-irow-f span{display:none}.rc-irow-c{padding-left:0}}
@@ -572,7 +574,8 @@ async function rcPrep(f){
   if(f.size > RC_MAX) throw new Error('25 MB-аас их байна');
   return { blob:f, type, name:f.name };
 }
-const rcItemInput = n => `<div class="rc-irow-w"><div class="rc-irow"><span class="rc-code">T-${String(n).padStart(3, '0')}</span><input class="inp" name="item" data-n="${n}" maxlength="500" placeholder="${n === 1 ? 'Жишээ: Сургалт захиалах' : 'Үргэлжлүүлэх ажил'}" aria-label="Ажил ${n}">
+const rcItemInput = n => `<div class="rc-irow-w"><div class="rc-irow"><span class="rc-code">T-${String(n).padStart(3, '0')}</span><input class="inp" name="item" data-n="${n}" maxlength="500" placeholder="${n === 1 ? 'Жишээ: Сургалт захиалах' : 'Үргэлжлүүлэх ажил'}" aria-label="Ажил ${n}" data-rcitxt>
+  <span class="rc-its open rc-irow-st" hidden aria-live="polite">Нээлттэй</span>
   <label class="btn rc-irow-f" title="Энэ мөрт зураг, файл нэмэх">${RCI.clip}<span>Зураг, файл</span><input type="file" multiple accept="${RC_ACCEPT}" data-rcnewit="${n}" hidden></label></div>
   <div class="rc-files rc-irow-c" id="rc-nif-${n}"></div></div>`;
 // Шинэ handover-ын маягтад мөр бүрийн сонгосон файлууд
@@ -1180,6 +1183,7 @@ document.addEventListener('change', ev => {
   if(t.dataset.rcits){ const it = RC.items.find(x => x.id === Number(t.dataset.rcits)); if(it && t.value !== it.status) rcItemSave(it.handover_id, it.id, { status:t.value }); }
 });
 document.addEventListener('input', ev => { if(ev.target.dataset?.rch === 'q') rcHistUpd(ev.target);
+  if(ev.target.dataset && 'rcitxt' in ev.target.dataset){ const st = ev.target.parentElement.querySelector('.rc-irow-st'); if(st) st.hidden = !ev.target.value.trim(); }
   if(ev.target.dataset && 'rcpp' in ev.target.dataset){ const q = rcLc(ev.target.value); ev.target.parentElement.querySelectorAll('.rc-pp-i').forEach(l => { l.hidden = !!q && !l.dataset.q.includes(q); }); } });
 function rcHistUpd(t){ RC.hf[t.dataset.rch] = t.value; const l = rcHistItems(); const b = $('#rc-hlist'); if(b) b.innerHTML = rcHistHtml(l); const c = $('#rc-cnt'); if(c) c.textContent = `${l.length} бүртгэл`; }
 
