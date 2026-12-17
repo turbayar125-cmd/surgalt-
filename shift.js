@@ -147,6 +147,12 @@ async function rcInit(){
   if(r.error){ console.warn('rc_members:', r.error.message); RC.missing = true; RC.ready = true; return; }
   RC.ok = true; RC.me = r.data && r.data.active ? r.data : null; RC.ready = true;
 }
+// Ажилтны албыг (rc_members.dept) сургалтын системийн алба (departments) руу тааруулна
+function rcDeptId(){
+  const k = normKey(RC.me?.dept || ''); if(!k) return null;
+  const ds = S.depts || [];
+  return (ds.find(d => normKey(d.name) === k) || ds.find(d => normKey(d.name).startsWith(k)))?.id ?? null;
+}
 async function rcLoad(){
   if(DEMO){ RC.loadedAt = Date.now(); return; }
   const [m, h] = await Promise.all([
@@ -272,8 +278,11 @@ function rcActivityHtml(n){
 }
 const rcHoTabs = () => `<div class="rc-tabs">${[['in', `Ирсэн${rcPending().length ? ' (' + rcPending().length + ')' : ''}`], ['out', 'Илгээсэн'], ['new', '+ Шинэ handover']].map(([v, l]) => `<button class="btn btn-sm ${RC.view === v ? 'btn-primary' : ''}" data-act="rc-nav" data-v="${v}">${l}</button>`).join('')}</div>`;
 
+// Ахлах, админаас бусад нь зөвхөн өөрийн албан дотор илгээнэ
+const rcMyDeptOnly = () => rcIsLead() ? null : rcLc(RC.me?.dept) || '\u0000';
 function rcToOptions(kind, withMe){
-  const act = RC.members.filter(m => m.active), mine = rcEmail();
+  const only = rcMyDeptOnly(), mine = rcEmail();
+  const act = RC.members.filter(m => m.active && (only == null || rcLc(m.dept) === only));
   if(kind === 'roster'){
     const seen = new Map();
     for(const m of act) if(m.roster){ const k = (m.dept || '') + '|' + m.roster; if(!seen.has(k)) seen.set(k, (m.dept ? m.dept + ' · ' : '') + 'Roster ' + m.roster); }
@@ -547,7 +556,7 @@ function rcBoard(){
 function rcPostForm(){
   const me = RC.me || {};
   return `<form data-form="rc-post" class="rc-form">
-    <div class="field"><span class="lbl-s">Хэнд харагдах</span>${rcSeg('aud_kind', [['all','Бүх хэрэглэгч'],['dept','Алба'],['roster','Ээлж']], 'all', 'data-rcaud')}<div id="rc-aud" style="margin-top:6px"></div></div>
+    <div class="field"><span class="lbl-s">Хэнд харагдах</span>${rcIsLead() ? rcSeg('aud_kind', [['all','Бүх хэрэглэгч'],['dept','Алба'],['roster','Ээлж']], 'all', 'data-rcaud') + '<div id="rc-aud" style="margin-top:6px"></div>' : rcSeg('aud_kind', [['dept','Алба'],['roster','Ээлж']], 'dept', 'data-rcaud') + `<div id="rc-aud" style="margin-top:6px">${rcToSelect('dept')}</div>`}</div>
     <div class="field"><label for="rp-title">Гарчиг</label><input class="inp" id="rp-title" name="title" required maxlength="300"></div>
     <div class="field"><label for="rp-body">Агуулга</label><textarea class="inp" id="rp-body" name="body" rows="6"></textarea></div>
     <div class="field"><span class="lbl-s">Зураг, файл</span><div class="rc-pick"><label class="btn" style="cursor:pointer">${RCI.clip}<span>Файл сонгох</span><input type="file" multiple accept="${RC_ACCEPT}" data-rcfiles hidden></label></div><div class="rc-files" id="rc-files"></div></div>

@@ -545,7 +545,7 @@ span.ob-empty{cursor:default}
 <div id="confirm-root"></div>
 <div id="toasts" aria-live="polite"></div>
 
-<script src="shift.js?v=2026.12.16b"></script>
+<script src="shift.js?v=2026.12.17a"></script>
 <script>
 /* ============================================================
    ТОХИРГОО — Supabase-ийн мэдээллээ энд оруулна.
@@ -559,7 +559,7 @@ const CONFIG = {
 const DEMO = !CONFIG.SUPABASE_URL || !CONFIG.SUPABASE_ANON_KEY;
 const sb = (!DEMO && window.supabase) ? window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY) : null;
 
-const APP_VER = '2026.12.16c';
+const APP_VER = '2026.12.17a';
 const TABLES = { news_posts:'news', booking_items:'bitems', training_bookings:'books', departments:'depts', employees:'emps', training_types:'types', trainings:'trs', reminder_log:'logs', org_nodes:'nodes', deleted_trainings:'dels', green_hats:'gh' };
 const S = {
   ready:false, auth:null, user:null, view:'dash',
@@ -774,6 +774,7 @@ async function loadAll(){
   // is_admin функц байхгүй (шинэ setup.sql ажиллуулаагүй) бол хуучин горимоор бүгд засна
   S.admin = r.error ? /is_admin|function|schema cache/i.test(r.error.message||'') : !!r.data;
   S.admins = [];
+  try{ await rcInit(); } catch(e){ console.warn('rcInit:', e); RC.ready = true; } // Ээлж солилтын эрх (албаны хязгаарлалтад хэрэгтэй)
   { const sc = S.admin ? { data:null } : await sb.rpc('my_scope'); S.scope = sc.error ? null : (sc.data ?? null); } // 'all' | 'licenses' | null
   { const m = S.admin ? { data:null } : await sb.rpc('my_dept'); S.myDept = m.error ? null : (m.data ?? null);
     const me = String(S.user?.email || '').toLowerCase().trim();
@@ -782,6 +783,8 @@ async function loadAll(){
   { const loc = normKey(String(S.user?.email || '').split('@')[0]);
     if(!S.admin && !S.myDept && S.scope !== 'all' && loc) S.myDept = S.depts.find(d => !String(d.email || '').trim() && normKey(d.name) === loc)?.id ?? null; }
   if(S.scope === 'all') S.myDept = null;
+  // Хувийн имэйлээр нэвтэрсэн ажилтан (Ээлж солилтын жагсаалтад бүртгэлтэй): зөвхөн өөрийн албыг харна, засахгүй
+  if(!S.admin && !S.myDept && S.scope !== 'all' && RC.me?.training_access) S.myDept = rcDeptId();
   // HR албаны данс: "Ногоон малгай", "Эрхийн үнэмлэх" цэсэд бүх албыг харна (тусад нь эрх нэмээгүй ч)
   if(!S.admin && !S.scope && S.myDept && normKey(S.depts.find(d => d.id === S.myDept)?.name) === 'hr') S.scope = 'licenses';
   // HSE албаны данс: бүх алба, бүх цэсийг харна (засах эрхгүй)
@@ -809,7 +812,6 @@ async function loadAll(){
   const il = await sb.from('import_log').select('id,at,file,by_email,summary,data,undone_at').order('at', { ascending:false }).limit(15);
   S.imports = il.error ? [] : il.data;
   try{ const n = await restorePhotos(); if(n) setTimeout(() => toast(`${n} ажилтны зургийг сэргээлээ`), 600); } catch(e){ console.warn(e); }
-  try{ await rcInit(); } catch(e){ console.warn('rcInit:', e); RC.ready = true; } // Ээлж солилтын эрх
 }
 async function dbInsert(table, rows){
   const arr = Array.isArray(rows) ? rows : [rows]; let out = [];
@@ -1258,7 +1260,7 @@ function teamStats(members){
 const statusBar = st => `<span class="bar" title="Хүчинтэй ${st.c.ok} · Дөхсөн ${st.c.warn} · Дууссан ${st.c.bad}"><i class="b-ok" style="width:${st.w(st.c.ok)}%"></i><i class="b-warn" style="width:${st.w(st.c.warn)}%"></i><i class="b-bad" style="width:${st.w(st.c.bad)}%"></i></span>`;
 
 /* ---------- сонгодог org chart (нэвтэрсэн бүх хэрэглэгч засна) ---------- */
-const canOrg = () => DEMO || S.admin || (!!S.user && !!S.myDept); // 'all' харах эрхтэй хүн засахгүй
+const canOrg = () => DEMO || S.admin || (!!S.user && !!S.myDept && !RC.me); // 'all' харах эрхтэй хүн, хувийн имэйлтэй ажилтан засахгүй
 const deptNodes = id => S.nodes.filter(n => n.department_id === id);
 const nodeSort = (a, b) => (a.sort ?? 0) - (b.sort ?? 0) || a.id - b.id;
 function kidsMap(id){ const K = new Map(); for(const n of deptNodes(id)){ const k = n.parent_id ?? 0; if(!K.has(k)) K.set(k, []); K.get(k).push(n); } K.forEach(l => l.sort(nodeSort)); return K; }
@@ -2884,7 +2886,7 @@ const FORMS = {
     await run(async () => { let row = { email:em }; if(!DEMO){ const { data, error } = await sb.from('app_admins').insert(row).select().single(); if(error) throw error; row = data; } S.admins.push(row); render(); }, 'Админ нэмэгдлээ'); },
   'add-type': async f => { const n = f.name.value.trim(), m = Number(f.months.value)||12; await run(async () => { await dbInsert('training_types', { name:n, validity_months:m }); render(); }, 'Сургалт нэмэгдлээ'); }
 };
-document.addEventListener('submit', ev => { const f = ev.target; if(!f.dataset.form) return; ev.preventDefault(); if(f.dataset.form.startsWith('rc-')) return RC_FORMS[f.dataset.form]?.(f); if(!S.admin && !['login','org-node'].includes(f.dataset.form)) return denied(); FORMS[f.dataset.form]?.(f); });
+document.addEventListener('submit', ev => { const f = ev.target; if(!f.dataset.form) return; ev.preventDefault(); if(f.dataset.form.startsWith('rc-')) return RC_FORMS[f.dataset.form]?.(f); if(!S.admin && !['login','org-node'].includes(f.dataset.form)) return denied(); if(f.dataset.form === 'org-node' && !canOrg()) return denied(); FORMS[f.dataset.form]?.(f); });
 
 /* ---------- boot ---------- */
 async function start(){
