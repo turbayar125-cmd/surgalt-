@@ -92,6 +92,16 @@ language sql stable security definer set search_path = public as $$
     and lower(fr) = lower(m.roster) and lower(coalesce(fd, '')) = lower(coalesce(m.dept, '')));
 $$;
 
+-- Илгээх, даалгах хүлээн авагч өөрийн албанд байгаа эсэх (ахлах, админд хязгааргүй)
+create or replace function public.rc_dept_ok(kind text, val text, tdept text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.rc_is_lead() or exists (select 1 from public.rc_members me where me.email = public.rc_email() and me.active
+    and nullif(trim(me.dept), '') is not null and (
+         (kind = 'dept'   and lower(trim(val)) = lower(trim(me.dept)))
+      or (kind = 'roster' and lower(trim(coalesce(tdept, ''))) = lower(trim(me.dept)))
+      or (kind = 'person' and exists (select 1 from public.rc_members p where p.email = lower(trim(val)) and lower(trim(coalesce(p.dept, ''))) = lower(trim(me.dept))))));
+$$;
+
 -- Тухайн хүн handover-ын хүлээн авагч мөн эсэх (баталгаа өгөх эрх)
 create or replace function public.rc_is_recipient(hid bigint) returns boolean
 language sql stable security definer set search_path = public as $$
@@ -140,7 +150,7 @@ end $$;
 do $$
 declare f text;
 begin
-  foreach f in array array['rc_email()','rc_is_member()','rc_is_lead()','rc_recipient_match(text,text,text)','rc_same_crew(text,text)','rc_is_recipient(bigint)','rc_can_see(bigint)','rc_is_sender(bigint)','rc_path_hid(text)','rc_shift_only()'] loop
+  foreach f in array array['rc_email()','rc_is_member()','rc_is_lead()','rc_recipient_match(text,text,text)','rc_same_crew(text,text)','rc_dept_ok(text,text,text)','rc_is_recipient(bigint)','rc_can_see(bigint)','rc_is_sender(bigint)','rc_path_hid(text)','rc_shift_only()'] loop
     execute format('revoke all on function public.%s from public, anon', f);
     execute format('grant execute on function public.%s to authenticated', f);
   end loop;
@@ -195,7 +205,7 @@ create policy "rc_h_read"   on public.rc_handovers for select to authenticated u
   public.rc_is_lead() or sender_id = auth.uid()
   or public.rc_recipient_match(to_kind, to_value, to_dept)
   or public.rc_same_crew(from_roster, from_dept));
-create policy "rc_h_insert" on public.rc_handovers for insert to authenticated with check (public.rc_is_member() and sender_id = auth.uid());
+create policy "rc_h_insert" on public.rc_handovers for insert to authenticated with check (public.rc_is_member() and sender_id = auth.uid() and public.rc_dept_ok(to_kind, to_value, to_dept));
 
 drop policy if exists "rc_a_read"   on public.rc_attachments;
 drop policy if exists "rc_a_insert" on public.rc_attachments;
@@ -308,7 +318,7 @@ create policy "rc_t_read" on public.rc_tasks for select to authenticated using (
   or public.rc_recipient_match(to_kind, to_value, to_dept)
   or public.rc_same_crew(from_roster, from_dept));
 create policy "rc_t_insert" on public.rc_tasks for insert to authenticated
-  with check (public.rc_is_member() and created_by = auth.uid() and (handover_id is null or public.rc_can_see(handover_id)));
+  with check (public.rc_is_member() and created_by = auth.uid() and (handover_id is null or public.rc_can_see(handover_id)) and public.rc_dept_ok(to_kind, to_value, to_dept));
 drop policy if exists "rc_tl_read"   on public.rc_task_log;
 drop policy if exists "rc_tl_insert" on public.rc_task_log;
 create policy "rc_tl_read"   on public.rc_task_log for select to authenticated using (public.rc_can_see_task(task_id));
@@ -404,7 +414,8 @@ drop policy if exists "rc_p_read"   on public.rc_posts;
 drop policy if exists "rc_p_insert" on public.rc_posts;
 drop policy if exists "rc_p_update" on public.rc_posts;
 create policy "rc_p_read"   on public.rc_posts for select to authenticated using (public.rc_post_visible(author_id, aud_kind, aud_value, aud_dept));
-create policy "rc_p_insert" on public.rc_posts for insert to authenticated with check (public.rc_is_member() and author_id = auth.uid());
+create policy "rc_p_insert" on public.rc_posts for insert to authenticated with check (public.rc_is_member() and author_id = auth.uid()
+  and (public.rc_is_lead() or (aud_kind in ('dept','roster') and public.rc_dept_ok(aud_kind, aud_value, aud_dept))));
 create policy "rc_p_update" on public.rc_posts for update to authenticated
   using (public.rc_is_lead() or author_id = auth.uid()) with check (public.rc_is_lead() or author_id = auth.uid());
 drop policy if exists "rc_pf_read"   on public.rc_post_files;
@@ -450,5 +461,85 @@ begin
       execute format('drop policy if exists "rc_block_shift_only" on public.%I', t);
       execute format('create policy "rc_block_shift_only" on public.%I as restrictive for all to authenticated using ((select not public.rc_shift_only())) with check ((select not public.rc_shift_only()))', t);
     end if;
+  end loop;
+end $$;
+
+-- =====================================================================
+--  ХУВИЙН ИМЭЙЛТЭЙ АЖИЛТАН (rc_members) — СУРГАЛТЫН ХЭСЭГ
+--  * Зөвхөн өөрийн албаны мэдээллийг харна (HSE — бүх алба)
+--  * Сургалтын системд ЯМАР Ч засвар хийхгүй (зөвхөн харна)
+--  Админ, албаны имэйл (bp@ …), app_viewers-ийн эрхэд өөрчлөлт орохгүй.
+-- =====================================================================
+create or replace function public.rc_member_ro() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.rc_members m where m.email = public.rc_email() and m.active) and not public.is_admin();
+$$;
+
+-- Харах албаны дугаар: null = хязгааргүй, -1 = юу ч харахгүй
+create or replace function public.rc_mdept() returns bigint
+language plpgsql stable security definer set search_path = public as $$
+declare m public.rc_members; did bigint; r boolean; k text;
+begin
+  select * into m from public.rc_members where email = public.rc_email() and active;
+  if not found or public.is_admin() then return null; end if;
+  if to_regclass('public.app_viewers') is not null then
+    execute 'select exists (select 1 from public.app_viewers where email = $1)' into r using public.rc_email();
+    if r then return null; end if;
+  end if;
+  k := lower(regexp_replace(coalesce(m.dept, ''), '[\s.\-_/]+', '', 'g'));
+  if k = '' then return -1; end if;
+  if k = 'hse' then return null; end if;               -- HSE бүх албыг харна (засахгүй)
+  select d.id into did from public.departments d where lower(regexp_replace(d.name, '[\s.\-_/]+', '', 'g')) = k order by d.id limit 1;
+  if did is null then
+    select d.id into did from public.departments d where lower(regexp_replace(d.name, '[\s.\-_/]+', '', 'g')) like k || '%' order by length(d.name), d.id limit 1;
+  end if;
+  return coalesce(did, -1);
+end $$;
+
+create or replace function public.rc_emp_dept(eid bigint) returns bigint
+language sql stable security definer set search_path = public as $$
+  select department_id from public.employees where id = eid;
+$$;
+
+do $$
+declare f text;
+begin
+  foreach f in array array['rc_member_ro()','rc_mdept()','rc_emp_dept(bigint)'] loop
+    execute format('revoke all on function public.%s from public, anon', f);
+    execute format('grant execute on function public.%s to authenticated', f);
+  end loop;
+end $$;
+
+do $$
+declare t text; c text; cond text;
+begin
+  -- 1) Харах: өөрийн алба
+  foreach t in array array['departments','employees','org_nodes','trainings','deleted_trainings','green_hats','booking_items','reminder_log','import_log','license_mail_log'] loop
+    if to_regclass('public.' || t) is null then continue; end if;
+    cond := null;
+    if t = 'departments' then cond := 'id = (select public.rc_mdept())';
+    elsif exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = t and column_name = 'department_id') then
+      cond := 'department_id = (select public.rc_mdept())';
+    elsif exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = t and column_name = 'employee_id') then
+      cond := 'public.rc_emp_dept(employee_id) = (select public.rc_mdept())';
+    else cond := 'false';                                -- лог хүснэгтүүд: харахгүй
+    end if;
+    execute format('drop policy if exists "rc_member_dept" on public.%I', t);
+    execute format('create policy "rc_member_dept" on public.%I as restrictive for select to authenticated using ((select public.rc_mdept()) is null or %s)', t, cond);
+  end loop;
+  -- 2) Засах: огт үгүй
+  foreach t in array array['departments','employees','training_types','trainings','reminder_log','settings','import_log','training_bookings',
+                           'booking_items','news_posts','org_nodes','license_mail_log','deleted_trainings','green_hats','app_admins','app_viewers'] loop
+    if to_regclass('public.' || t) is null then continue; end if;
+    foreach c in array array['insert','update','delete'] loop
+      execute format('drop policy if exists "rc_member_ro_%s" on public.%I', c, t);
+      if c = 'insert' then
+        execute format('create policy "rc_member_ro_insert" on public.%I as restrictive for insert to authenticated with check ((select not public.rc_member_ro()))', t);
+      elsif c = 'update' then
+        execute format('create policy "rc_member_ro_update" on public.%I as restrictive for update to authenticated using ((select not public.rc_member_ro())) with check ((select not public.rc_member_ro()))', t);
+      else
+        execute format('create policy "rc_member_ro_delete" on public.%I as restrictive for delete to authenticated using ((select not public.rc_member_ro()))', t);
+      end if;
+    end loop;
   end loop;
 end $$;
