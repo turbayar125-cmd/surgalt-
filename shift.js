@@ -16,7 +16,7 @@ const RC_EXT_MIME = { pdf:'application/pdf', txt:'text/plain', doc:'application/
   gif:'image/gif', heic:'image/heic', heif:'image/heif', mp4:'video/mp4', mov:'video/quicktime', webm:'video/webm', '3gp':'video/3gpp' };
 
 const RC = { ready:false, ok:false, missing:false, me:null, members:[], hs:[], atts:[], acks:[], tasks:[], tlog:[], posts:[], pfiles:[],
-  hasTasks:true, hasBoard:true, hlog:[], cfiles:[], items:[], ifiles:[], itF:'all', ivF:{ scope:'me', st:'todo' }, inF:'open', outF:'open', view:'home', files:[], inAll:false, tf:{ scope:'mine', st:'open' }, bArch:false,
+  hasTasks:true, hasBoard:true, hlog:[], cfiles:[], items:[], ifiles:[], newIt:{}, itF:'all', ivF:{ scope:'me', st:'todo' }, inF:'open', outF:'open', view:'home', files:[], inAll:false, tf:{ scope:'mine', st:'open' }, bArch:false,
   hf:{ q:'', kind:'all', from:'', to:'' }, urls:{}, loadedAt:0, loading:false, demoId:100 };
 const RC_TST = { new:'Open', doing:'Open · Хийгдэж байна', review:'Хаах хүсэлт', done:'Completed', cancelled:'Цуцалсан' };
 const RC_TCH = { new:'chip-bad', doing:'chip-bad', review:'chip-warn', done:'chip-ok', cancelled:'chip-none' };
@@ -190,7 +190,7 @@ RCI.tasks = RCI.task;
 .rc-itr.closed .rc-itx{color:var(--muted)}
 .rc-itx small{display:block;font-size:11.5px;color:var(--faint)}
 .rc-itr input[type=checkbox]{width:18px;height:18px;accent-color:#16733f}
-.rc-code{display:inline-block;background:#e6eefb;color:#1e3a6e;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+.rc-code{white-space:nowrap;flex:none;display:inline-block;background:#e6eefb;color:#1e3a6e;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
 .rc-its{font:inherit;font-size:13px;font-weight:600;border-radius:999px;padding:4px 10px;border:1px solid #f3b4b4;background:#fde3e3;color:#b91c1c;width:100%}
 .rc-its.doing{background:#fff0cf;border-color:#f0c56b;color:#a15c00}
 .rc-its.closed{background:#dcf3e4;border-color:#9fd9b4;color:#16733f}
@@ -213,6 +213,11 @@ span.rc-its{display:inline-block;width:auto}
 .rc-addrow:hover{background:#eaf1fc}
 .rc-irows{display:flex;flex-direction:column;gap:6px}
 .rc-irow{display:flex;gap:8px;align-items:center}
+.rc-irow-w{display:flex;flex-direction:column;gap:4px}
+.rc-irow-f{white-space:nowrap;flex:none;cursor:pointer;min-height:40px}
+.rc-irow-c{padding-left:70px}
+.rc-irow-c:empty{display:none}
+@media (max-width:620px){.rc-irow-f span{display:none}.rc-irow-c{padding-left:0}}
 .rc-rem{background:#fff8e1;border:1px solid #f3d27a;border-radius:10px;padding:10px 14px}
 .rc-rem-h{display:flex;gap:8px;align-items:center;color:#8a5a00;margin-bottom:4px}
 .rc-bul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:2px}
@@ -567,9 +572,16 @@ async function rcPrep(f){
   if(f.size > RC_MAX) throw new Error('25 MB-аас их байна');
   return { blob:f, type, name:f.name };
 }
-const rcItemInput = n => `<div class="rc-irow"><span class="rc-code">T-${String(n).padStart(3, '0')}</span><input class="inp" name="item" maxlength="500" placeholder="${n === 1 ? 'Жишээ: Сургалт захиалах' : 'Үргэлжлүүлэх ажил'}" aria-label="Ажил ${n}"></div>`;
+const rcItemInput = n => `<div class="rc-irow-w"><div class="rc-irow"><span class="rc-code">T-${String(n).padStart(3, '0')}</span><input class="inp" name="item" data-n="${n}" maxlength="500" placeholder="${n === 1 ? 'Жишээ: Сургалт захиалах' : 'Үргэлжлүүлэх ажил'}" aria-label="Ажил ${n}">
+  <label class="btn rc-irow-f" title="Энэ мөрт зураг, файл нэмэх">${RCI.clip}<span>Зураг, файл</span><input type="file" multiple accept="${RC_ACCEPT}" data-rcnewit="${n}" hidden></label></div>
+  <div class="rc-files rc-irow-c" id="rc-nif-${n}"></div></div>`;
+// Шинэ handover-ын маягтад мөр бүрийн сонгосон файлууд
+const rcNifChips = n => (RC.newIt[n] || []).map((f, i) => `<span class="rc-fchip"><span title="${esc(f.name)}">${esc(f.name)} · ${rcSize(f.size)}</span><button type="button" data-act="rc-nif-rm" data-n="${n}" data-i="${i}" aria-label="${esc(f.name)} хасах">×</button></span>`).join('');
 async function rcSend(f){
-  const itemTexts = [...f.querySelectorAll('input[name="item"]')].map(x => x.value.trim()).filter(Boolean);
+  const itemRows = [...f.querySelectorAll('input[name="item"]')].map(x => ({ n:Number(x.dataset.n), text:x.value.trim() })).filter(x => x.text);
+  const itemTexts = itemRows.map(x => x.text);
+  const orphan = Object.keys(RC.newIt).filter(n => RC.newIt[n]?.length && !itemRows.some(r => r.n === Number(n)));
+  if(orphan.length) return toast(`T-${String(orphan[0]).padStart(3, '0')}: файл хавсаргасан мөрт ажлаа бичнэ үү`, 'bad');
   const kind = f.to_kind.value, v = f.to_value?.value || '';
   if(!v) return toast('Хүлээн авагчаа сонгоно уу', 'bad');
   const subject = f.subject.value.trim(); if(!subject) return toast('Гарчиг бичнэ үү', 'bad');
@@ -585,10 +597,17 @@ async function rcSend(f){
     if(itemTexts.length){
       if(DEMO) itemTexts.forEach((t, i) => RC.items.push({ id:++RC.demoId, handover_id:h.id, seq:i + 1, text:t, status:'open', created_by:RC.me?.full_name }));
       else { const r = await sb.from('rc_handover_items').insert(itemTexts.map(t => ({ handover_id:h.id, text:t }))).select(); if(r.error) failed.push('Үргэлжлүүлэх ажлын мөрүүд: ' + r.error.message); else RC.items.push(...r.data); }
+      // мөр бүрийн файл
+      const saved = rcItemsOf(h.id), keep = RC.files;
+      for(const [i, row] of itemRows.entries()){
+        const fl = RC.newIt[row.n] || [], it = saved[i]; if(!fl.length || !it) continue;
+        RC.files = fl;
+        try{ failed.push(...await rcUploadAll('i' + it.id, 'rc_item_files', 'item_id', it.id, RC.ifiles, btn, { handover_id:h.id })); } finally { RC.files = keep; }
+      }
     }
     failed.push(...await rcUploadAll(String(h.id), 'rc_attachments', 'handover_id', h.id, RC.atts, btn));
   } catch(e){ console.error(e); btn.disabled = false; btn.textContent = 'Илгээх'; return toast(errMsg(e), 'bad'); }
-  RC.files = []; RC.view = 'out'; render(); window.scrollTo(0, 0);
+  RC.files = []; RC.newIt = {}; RC.view = 'out'; render(); window.scrollTo(0, 0);
   toast(`Handover илгээгдлээ → ${to_label}`);
   rcFailed(failed, 'Handover');
 }
@@ -993,7 +1012,7 @@ function rcItemAlert(){
 }
 const RC_VIEWS = { home:rcHome, items:rcItemsView, new:rcNew, in:rcIn, out:rcOut, tasks:rcTasks, board:rcBoard, hist:rcHist, members:rcMembers };
 const RC_ACT = {
-  'rc-nav': async a => { const v = a.dataset.v; if(a.dataset.f){ if(v === 'in') RC.inF = a.dataset.f; if(v === 'out') RC.outF = a.dataset.f; } if(RC.view === 'new' && v !== 'new' && RC.files.length && !await askConfirm('Сонгосон файлууд хадгалагдахгүй. Энэ хуудаснаас гарах уу?', 'Гарах')) return; if(!(v === 'new' && RC.view === 'new')) RC.files = []; RC.view = v; render(); window.scrollTo(0, 0); },
+  'rc-nav': async a => { const v = a.dataset.v; if(a.dataset.f){ if(v === 'in') RC.inF = a.dataset.f; if(v === 'out') RC.outF = a.dataset.f; } if(RC.view === 'new' && v !== 'new' && RC.files.length && !await askConfirm('Сонгосон файлууд хадгалагдахгүй. Энэ хуудаснаас гарах уу?', 'Гарах')) return; if(!(v === 'new' && RC.view === 'new')){ RC.files = []; RC.newIt = {}; } RC.view = v; render(); window.scrollTo(0, 0); },
   'rc-refresh': async a => { a.disabled = true; await rcRefresh(); toast('Шинэчлэгдлээ'); },
   'rc-open': a => rcShow(Number(a.dataset.id)),
   'rc-task': a => rcShowTask(Number(a.dataset.id)),
@@ -1073,6 +1092,7 @@ const RC_ACT = {
     if(!ok){ a.disabled = false; return; }
     $('#modal-root .m-body').innerHTML = rcDetailBody(RC.hs.find(x => x.id === id)); rcFillUrls(); render();
   },
+  'rc-nif-rm': a => { const n = a.dataset.n; RC.newIt[n]?.splice(Number(a.dataset.i), 1); $('#rc-nif-' + n).innerHTML = rcNifChips(n); },
   'rc-unfile': a => { RC.files.splice(Number(a.dataset.i), 1); $('#rc-files').innerHTML = rcFileChips(); },
   'rc-ack': async a => {
     const id = Number(a.dataset.id), note = null; a.disabled = true;
@@ -1152,6 +1172,9 @@ document.addEventListener('change', ev => {
   if('rckind' in t.dataset){ const box = $('#rc-to'); if(box) box.innerHTML = rcToSelect(t.value, null, 'withme' in t.dataset); }
   if('rcaud' in t.dataset){ const box = $('#rc-aud'); if(box) box.innerHTML = t.value === 'all' ? '' : rcToSelect(t.value); }
   if(t.dataset.rch && ['kind','from','to'].includes(t.dataset.rch)) rcHistUpd(t);
+  if(t.dataset.rcnewit && t.files?.length){ const n = t.dataset.rcnewit, keep = RC.files; RC.files = [...(RC.newIt[n] || [])];
+    rcAddFiles([...t.files]); RC.newIt[n] = RC.files; RC.files = keep; const box = $('#rc-files'); if(box) box.innerHTML = rcFileChips();
+    $('#rc-nif-' + n).innerHTML = rcNifChips(n); t.value = ''; }
   if(t.dataset.rcitfile && t.files?.length){ rcItemUpload(Number(t.dataset.rcitfile), [...t.files]); t.value = ''; }
   if(t.dataset.rcit){ const it = RC.items.find(x => x.id === Number(t.dataset.rcit)); if(it) rcItemSave(it.handover_id, it.id, { status:t.checked ? 'closed' : 'open' }); }
   if(t.dataset.rcits){ const it = RC.items.find(x => x.id === Number(t.dataset.rcits)); if(it && t.value !== it.status) rcItemSave(it.handover_id, it.id, { status:t.value }); }
