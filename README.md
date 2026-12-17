@@ -130,3 +130,12 @@ select status, return_message, start_time from cron.job_run_details order by sta
 - `403` / "domain is not verified" → Resend дээр домэйн баталгаажаагүй (5-р алхам).
 - "Resend API түлхүүр Vault-д алга" → 5.4-р алхам.
 - "Өгөгдөл ачаалж чадсангүй" → 2-р алхам эсвэл CONFIG-ийн утгыг шалгана.
+
+## Нууц үг солих / сэргээх
+
+- Нэвтэрсэн хэрэглэгч: Нүүр хуудасны дээд хэсэг эсвэл зүүн цэсний доод хэсгийн **«Нууц үг солих»**. Анх нэвтрэхэд (нууц үгээ хэзээ ч солиогүй бол) солихыг санал болгоно.
+- Мартсан: нэвтрэх хуудасны **«Нууц үгээ мартсан уу?»** → имэйл рүү сэргээх холбоос очно → шинэ нууц үг тохируулна.
+- Supabase тохиргоо (нэг удаа):
+  1. Authentication → URL Configuration: Site URL = `https://otpclicenses.mn`, Redirect URLs-д `https://otpclicenses.mn/**` нэмнэ.
+  2. Authentication → Emails → SMTP Settings: Enable custom SMTP — Host `smtp.resend.com`, Port `465`, Username `resend`, Password = Resend API түлхүүр, Sender `noreply@otpclicenses.mn`.
+  3. Authentication → Emails → Templates → Reset Password: гарчиг, текстийг монголоор сольж болно.
