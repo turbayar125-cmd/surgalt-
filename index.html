@@ -545,7 +545,7 @@ span.ob-empty{cursor:default}
 <div id="confirm-root"></div>
 <div id="toasts" aria-live="polite"></div>
 
-<script src="shift.js?v=2026.12.17w"></script>
+<script src="shift.js?v=2026.12.17x"></script>
 <script>
 /* ============================================================
    ТОХИРГОО — Supabase-ийн мэдээллээ энд оруулна.
@@ -559,7 +559,7 @@ const CONFIG = {
 const DEMO = !CONFIG.SUPABASE_URL || !CONFIG.SUPABASE_ANON_KEY;
 const sb = (!DEMO && window.supabase) ? window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY) : null;
 
-const APP_VER = '2026.12.17w';
+const APP_VER = '2026.12.17x';
 const TABLES = { news_posts:'news', booking_items:'bitems', training_bookings:'books', departments:'depts', employees:'emps', training_types:'types', trainings:'trs', reminder_log:'logs', org_nodes:'nodes', deleted_trainings:'dels', green_hats:'gh' };
 const S = {
   ready:false, auth:null, user:null, view:'dash',
@@ -1039,6 +1039,7 @@ function render(){
     if(S.auth === 'login') { app.innerHTML = viewLogin(); return; }
     app.innerHTML = `<div class="login"><div class="spinner" role="status" aria-label="Ачаалж байна"></div></div>`; return;
   }
+  if(typeof rcDeepLink === 'function') rcDeepLink();
   if(!S.module){ try{ S.module = sessionStorage.getItem('pc_module') || null; if(S.module && !history.state?.pcm) history.pushState({ pcm:S.module }, ''); } catch{} }
   if(S.module === 'training' && rcShiftOnly()) S.module = null; // зөвхөн ээлж солилтын эрхтэй хүн сургалтын хэсэгт орохгүй
   if(S.module === 'shift'){ document.body.classList.remove('ro'); app.innerHTML = viewShift(); rcAfter(); return; }

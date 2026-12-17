@@ -792,3 +792,74 @@ begin
     and exists (select 1 from public.rc_handover_items i where i.handover_id = h.id and i.status <> 'closed');
   alter table public.rc_handover_log enable trigger rc_handover_log_fill;
 end $$;
+
+-- =====================================================================
+--  Имэйл мэдэгдэл: хүнд шууд handover ирэхэд тухайн хүний имэйл рүү илгээнэ
+--  (сургалтын системийн Resend тохиргоо: Vault 'resend_api_key', settings.from_email)
+--  Илгээгч handover-оо (мөр, файлтай нь) хадгалсны дараа апп rc_notify_handover-ийг дуудна.
+--  Нэг handover-т нэг л удаа илгээнэ. Алдаа гарвал handover хэвээр хадгалагдана.
+-- =====================================================================
+create or replace function public.rc_esc(s text) returns text
+language sql immutable as $$
+  select replace(replace(replace(replace(coalesce(s, ''), '&', '&amp;'), '<', '&lt;'), '>', '&gt;'), '"', '&quot;');
+$$;
+alter table public.rc_handovers add column if not exists notified_at timestamptz;
+
+create or replace function public.rc_notify_handover(hid bigint) returns text
+language plpgsql security definer set search_path = public, extensions as $$
+declare
+  h public.rc_handovers; api text; frm text := 'Ээлж солилт <noreply@otpclicenses.mn>'; comp text := ''; rto text;
+  rcpt text; rname text; items text := ''; subj text; body text; it record;
+  site text := 'https://otpclicenses.mn/';
+begin
+  select * into h from public.rc_handovers where id = hid;
+  if h.id is null or h.sender_id is distinct from auth.uid() then return 'skip: not sender'; end if;
+  if h.notified_at is not null then return 'skip: already'; end if;
+  if h.to_kind <> 'person' then return 'skip: not person'; end if;
+  rcpt := lower(trim(h.to_value));
+  if rcpt = lower(coalesce(public.rc_email(), '')) or rcpt !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then return 'skip: self/invalid'; end if;
+  begin
+    select decrypted_secret into api from vault.decrypted_secrets where name = 'resend_api_key' limit 1;
+  exception when others then api := null; end;
+  if api is null then return 'skip: no api key'; end if;
+  begin
+    execute 'select from_email, company_name, reply_to from public.settings where id = 1' into frm, comp, rto;
+  exception when others then null; end;
+  frm := coalesce(nullif(trim(frm), ''), 'Ээлж солилт <noreply@otpclicenses.mn>');
+  -- Илгээгчийн нэрийг "Ээлж солилт" болгоно (домэйн нь Resend-д баталгаажсан хэвээр)
+  if frm ~ '<[^>]+>' then frm := 'Ээлж солилт ' || substring(frm from '<[^>]+>'); end if;
+  select full_name into rname from public.rc_members where lower(email) = rcpt;
+
+  for it in select seq, text, status from public.rc_handover_items where handover_id = h.id order by seq loop
+    items := items || '<tr><td style="padding:6px 10px;border-bottom:1px solid #e5e8ef;color:#1d4e89;font-weight:bold;white-space:nowrap">T-' || lpad(it.seq::text, 3, '0')
+      || '</td><td style="padding:6px 10px;border-bottom:1px solid #e5e8ef;width:100%">' || public.rc_esc(it.text) || '</td><td style="padding:6px 10px;border-bottom:1px solid #e5e8ef;color:#b42318;white-space:nowrap">Нээлттэй</td></tr>';
+  end loop;
+
+  subj := 'Танд handover ирлээ: ' || h.subject || ' — ' || coalesce(h.from_name, '');
+  body := '<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5;color:#172033;max-width:640px">'
+    || '<p style="margin:0 0 12px">Сайн байна уу' || coalesce(', ' || public.rc_esc(split_part(rname, ' ', 1)), '') || ',</p>'
+    || '<p style="margin:0 0 12px"><b>' || public.rc_esc(h.from_name) || '</b>'
+    || coalesce(' (' || public.rc_esc(nullif(concat_ws(' · ', h.from_dept, case when h.from_roster is not null then 'Roster ' || h.from_roster end), '')) || ')', '')
+    || ' танд handover илгээлээ.</p>'
+    || '<table style="border-collapse:collapse;margin:0 0 14px;font-size:14px">'
+    || '<tr><td style="padding:3px 12px 3px 0;color:#5b6478">Гарчиг</td><td><b>' || public.rc_esc(h.subject) || '</b></td></tr>'
+    || '<tr><td style="padding:3px 12px 3px 0;color:#5b6478">Ээлжийн огноо</td><td>' || to_char(h.shift_date, 'YYYY.MM.DD') || '</td></tr>'
+    || coalesce('<tr><td style="padding:3px 12px 3px 0;color:#5b6478">Дуусгах хугацаа</td><td><b style="color:#b42318">' || to_char(h.due_date, 'YYYY.MM.DD') || '</b></td></tr>', '')
+    || '</table>'
+    || coalesce('<p style="margin:0 0 4px;font-weight:bold">Гүйцэтгэсэн ажил</p><p style="margin:0 0 14px">' || replace(public.rc_esc(nullif(trim(h.done), '')), E'\n', '<br>') || '</p>', '')
+    || case when items <> '' then '<p style="margin:0 0 6px;font-weight:bold">Үргэлжлүүлэх ажил</p><table style="border-collapse:collapse;width:100%;margin:0 0 14px;font-size:14px;border:1px solid #e5e8ef">' || items || '</table>'
+            else coalesce('<p style="margin:0 0 4px;font-weight:bold">Үргэлжлүүлэх ажил</p><p style="margin:0 0 14px">' || replace(public.rc_esc(nullif(trim(h.pending), '')), E'\n', '<br>') || '</p>', '') end
+    || coalesce('<div style="background:#fff7e6;border:1px solid #f5d48a;border-radius:8px;padding:10px 12px;margin:0 0 14px"><b>Анхаарах чухал мэдээлэл</b><br>' || replace(public.rc_esc(nullif(trim(h.info), '')), E'\n', '<br>') || '</div>', '')
+    || '<p style="margin:18px 0"><a href="' || site || '?ho=' || h.id || '" style="background:#1d4e89;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:bold;display:inline-block">Handover-ийг нээх</a></p>'
+    || '<p style="color:#8a93a6;font-size:12px;margin:16px 0 0">' || public.rc_esc(coalesce(nullif(comp, ''), 'Premium')) || ' · Ээлж солилтын мэдээлэл · otpclicenses.mn</p></div>';
+
+  perform net.http_post(
+    url     := 'https://api.resend.com/emails',
+    headers := jsonb_build_object('Authorization', 'Bearer ' || api, 'Content-Type', 'application/json'),
+    body    := jsonb_build_object('from', frm, 'to', jsonb_build_array(rcpt), 'subject', subj, 'html', body)
+               || case when coalesce(nullif(trim(h.from_email), ''), '') <> '' then jsonb_build_object('reply_to', trim(h.from_email)) else '{}'::jsonb end);
+  update public.rc_handovers set notified_at = now() where id = h.id;
+  return 'sent';
+end $$;
+revoke all on function public.rc_notify_handover(bigint) from public, anon;
+grant execute on function public.rc_notify_handover(bigint) to authenticated;

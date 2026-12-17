@@ -650,9 +650,11 @@ async function rcSend(f){
       }
     }
     failed.push(...await rcUploadAll(String(h.id), 'rc_attachments', 'handover_id', h.id, RC.atts, btn));
+    // Хүнд шууд илгээсэн бол тухайн хүний имэйл рүү мэдэгдэл (алдаа гарсан ч handover хадгалагдсан хэвээр)
+    if(!DEMO && kind === 'person') try{ const r = await sb.rpc('rc_notify_handover', { hid:h.id }); if(r.error) console.warn('notify', r.error.message); else RC.mailed = r.data === 'sent'; } catch(e){ console.warn('notify', e); }
   } catch(e){ console.error(e); btn.disabled = false; btn.textContent = 'Илгээх'; return toast(errMsg(e), 'bad'); }
   RC.files = []; RC.newIt = {}; RC.view = 'out'; render(); window.scrollTo(0, 0);
-  toast(`Handover илгээгдлээ → ${to_label}`);
+  toast(`Handover илгээгдлээ → ${to_label}${RC.mailed ? ' · имэйл илгээгдлээ' : ''}`); RC.mailed = false;
   rcFailed(failed, 'Handover');
 }
 const rcFailed = (failed, what) => failed.length && openModal({ title:'Зарим файл байршсангүй', body:`<p style="margin:0 0 8px">${what} хадгалагдсан, гэхдээ дараах файлууд байршсангүй:</p><ul style="margin:0;padding-left:18px">${failed.map(x => `<li>${esc(x)}</li>`).join('')}</ul><p class="note" style="margin-top:10px">Шаардлагатай бол дахин илгээнэ үү.</p><div class="m-foot"><button class="btn btn-primary" data-act="close">Ойлголоо</button></div>` });
@@ -891,8 +893,15 @@ async function rcPostSave(f){
 }
 
 // Дэлгэц зурагдсаны дараа: хавсралтын холбоос, мэдээ уншсан тэмдэг
+// Имэйлийн холбоос: ?ho=<id> → ээлж солилтын хэсгийг нээж, тухайн handover-ийг харуулна
+function rcDeepLink(){
+  try{ const q = new URLSearchParams(location.search), id = Number(q.get('ho'));
+    if(!id) return; q.delete('ho'); history.replaceState(history.state, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+    if(!RC.me && !S.admin) return; S.module = 'shift'; try{ sessionStorage.setItem('pc_module', 'shift'); } catch{} RC.deepHo = id; } catch{}
+}
 function rcAfter(){
   if(S.module !== 'shift') return;
+  if(RC.deepHo){ const id = RC.deepHo; RC.deepHo = null; if(RC.hs.some(h => h.id === id)) setTimeout(() => ACT['rc-open']({ dataset:{ id:String(id) } }), 0); else toast('Энэ handover олдсонгүй эсвэл танд харагдахгүй байна', 'bad'); }
   if(RC.view === 'board' && RC.hasBoard){
     rcFillUrls('.main');
     if(RC._seenView == null){ RC._seenView = rcSeenAt(); try{ localStorage.setItem(rcSeenKey(), new Date().toISOString()); } catch{} }
