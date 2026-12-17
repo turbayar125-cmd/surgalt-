@@ -255,10 +255,14 @@ begin
   if new.action = 'request' then
     if not public.rc_is_recipient(h.id) then raise exception 'Зөвхөн хүлээн авагч хаах хүсэлт илгээнэ'; end if;
     if h.status <> 'open' then raise exception 'Хаах хүсэлт аль хэдийн илгээгдсэн эсвэл хаагдсан'; end if;
+    if exists (select 1 from public.rc_handover_items i where i.handover_id = h.id and i.status <> 'closed') then
+      raise exception 'Хаагдаагүй мөр байна — бүх мөрийг «Хаагдсан» болгосны дараа хаана'; end if;
     update public.rc_handovers set status = 'review' where id = h.id;
   elsif new.action = 'close' then
     if not boss then raise exception 'Зөвхөн ажил даалгасан хүн хаана'; end if;
     if h.status = 'completed' then raise exception 'Аль хэдийн хаагдсан'; end if;
+    if exists (select 1 from public.rc_handover_items i where i.handover_id = h.id and i.status <> 'closed') then
+      raise exception 'Хаагдаагүй мөр байна — бүх мөрийг «Хаагдсан» болгосны дараа хаана'; end if;
     update public.rc_handovers set status = 'completed', closed_at = now(), closed_by = new.name, close_note = new.note where id = h.id;
   elsif new.action = 'reopen' then
     if not boss then raise exception 'Зөвхөн ажил даалгасан хүн буцаана'; end if;
