@@ -130,6 +130,8 @@ RCI.tasks = RCI.task;
 .rc-ivh .btn-link{text-align:left;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rc-ivh small{font-size:11.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:820px){.rc-iv .rc-itr{grid-template-columns:64px minmax(0,1fr) 150px}.rc-iv .rc-itr>span:nth-child(3),.rc-iv .rc-itr>span:nth-child(4){grid-column:2/4}.rc-iv .rc-ith{display:none}}
+.rc-sec{font-size:15px;margin:18px 0 8px;display:flex;gap:6px;align-items:baseline}
+.rc-sec:first-of-type{margin-top:6px}
 .rc-rp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .rc-rp-i{display:flex;flex-direction:column;align-items:center;gap:2px;border:1px solid var(--line);border-radius:12px;padding:10px 6px;cursor:pointer;background:var(--surface);position:relative}
 .rc-rp-i:hover{border-color:var(--faint)}
@@ -739,15 +741,15 @@ function rcWorkItems(scope){
   const items = [];
   const inScope = (forMe, byMe) => scope === 'all' || (scope === 'me' && forMe) || (scope === 'by' && byMe) || (scope === 'mine' && (forMe || byMe));
   if(RC.hasTasks) for(const t of RC.tasks) if(inScope(rcTaskForMe(t), rcTaskMine(t)))
-    items.push({ open:rcTaskOpen(t), review:t.status === 'review', due:t.due_date, at:t.created_at, hi:t.priority === 'high', html:rcTaskRow(t) });
+    items.push({ open:rcTaskOpen(t), review:t.status === 'review', due:t.due_date, at:t.created_at, hi:t.priority === 'high', by:rcTaskMine(t), html:rcTaskRow(t) });
   for(const h of RC.hs) if(inScope(rcIsRecipient(h), rcIsMine(h)))
-    items.push({ open:rcIsOpen(h), review:rcIsReview(h), due:h.due_date, at:h.created_at, hi:false, html:rcRow(h, true) });
+    items.push({ open:rcIsOpen(h), review:rcIsReview(h), due:h.due_date, at:h.created_at, hi:false, by:rcIsMine(h), html:rcRow(h, true) });
   return items;
 }
 function rcTasks(){
   const f = RC.tf, all = rcWorkItems(f.scope);
   const list = all.filter(x => f.st === 'all' || (f.st === 'open' ? x.open : f.st === 'review' ? x.review : !x.open))
-    .sort((a, b) => (b.open - a.open) || (b.hi - a.hi) || String(a.due || '9999').localeCompare(String(b.due || '9999')) || b.at.localeCompare(a.at));
+    .sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));  // шинэ нь эхэндээ, огнооны дарааллаар
   const nOpen = all.filter(x => x.open).length, nDone = all.length - nOpen;
   const tab = (k, v, l, cls) => `<button class="btn btn-sm ${f[k] === v ? 'btn-primary' : ''}" data-act="rc-tf" data-k="${k}" data-v="${v}"${f[k] === v && cls ? ` style="background:var(--${cls});border-color:var(--${cls})"` : ''}>${l}</button>`;
   const cnt = sc => rcWorkItems(sc).filter(x => x.open).length;
@@ -757,7 +759,10 @@ function rcTasks(){
     <span class="rc-tabs">${tab('st', 'open', `Open (${nOpen})`, 'bad')}${tab('st', 'review', `Хаах хүсэлт (${all.filter(x => x.review).length})`, 'warn')}${tab('st', 'closed', `Completed (${nDone})`, 'ok')}${tab('st', 'all', 'Бүгд')}</span>
   </div>
   ${!RC.hasTasks ? '<p class="note">Даалгавар (Task) хэсгийг нээхийн тулд Supabase дээр shift_setup.sql-ийг дахин ажиллуулна уу. Одоогоор зөвхөн handover харагдаж байна.</p>' : ''}
-  ${list.length ? `<div class="rc-list">${list.map(x => x.html).join('')}</div>` : `<div class="panel empty">${f.st === 'open' ? 'Нээлттэй ажил алга.' : 'Ажил алга.'}</div>`}`;
+  ${!list.length ? `<div class="panel empty">${f.st === 'open' ? 'Нээлттэй ажил алга.' : 'Ажил алга.'}</div>`
+    : f.scope === 'mine' ? [['Миний өгсөн ажил', list.filter(x => x.by)], ['Надад ирсэн ажил', list.filter(x => !x.by)]].map(([t, l]) =>
+        `<h3 class="rc-sec">${t} <span class="faint">(${l.length})</span></h3>${l.length ? `<div class="rc-list">${l.map(x => x.html).join('')}</div>` : '<div class="panel empty" style="padding:14px">Ажил алга.</div>'}`).join('')
+    : `<div class="rc-list">${list.map(x => x.html).join('')}</div>`}`;
 }
 function rcTaskForm(pre = {}){
   const kind = pre.to_kind || 'person';
