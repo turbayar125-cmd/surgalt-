@@ -16,10 +16,10 @@ const RC_EXT_MIME = { pdf:'application/pdf', txt:'text/plain', doc:'application/
   gif:'image/gif', heic:'image/heic', heif:'image/heif', mp4:'video/mp4', mov:'video/quicktime', webm:'video/webm', '3gp':'video/3gpp' };
 
 const RC = { ready:false, ok:false, missing:false, me:null, members:[], hs:[], atts:[], acks:[], tasks:[], tlog:[], posts:[], pfiles:[],
-  hasTasks:true, hasBoard:true, hlog:[], inF:'open', outF:'open', view:'home', files:[], inAll:false, tf:{ scope:'me', st:'open' }, bArch:false,
+  hasTasks:true, hasBoard:true, hlog:[], inF:'open', outF:'open', view:'home', files:[], inAll:false, tf:{ scope:'mine', st:'open' }, bArch:false,
   hf:{ q:'', kind:'all', from:'', to:'' }, urls:{}, loadedAt:0, loading:false, demoId:100 };
-const RC_TST = { new:'Шинэ', doing:'Хийгдэж байна', done:'Дууссан', cancelled:'Цуцалсан' };
-const RC_TCH = { new:'chip-acc', doing:'chip-warn', done:'chip-ok', cancelled:'chip-none' };
+const RC_TST = { new:'Open', doing:'Open · Хийгдэж байна', done:'Completed', cancelled:'Цуцалсан' };
+const RC_TCH = { new:'chip-bad', doing:'chip-warn', done:'chip-ok', cancelled:'chip-none' };
 
 const RCI = {
   home:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>',
@@ -45,6 +45,11 @@ RCI.tasks = RCI.task;
 .rc-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 16px;cursor:pointer;font:inherit;color:inherit}
 .rc-row:hover{border-color:var(--faint)}
 .rc-row.unread{border-color:var(--bad);box-shadow:inset 3px 0 0 var(--bad)}
+.rc-row.st-open{background:#fdecec;border-color:#f3b4b4}
+.rc-row.st-open:hover{border-color:#e07a7a}
+.rc-row.st-done{background:#e8f7ee;border-color:#9fd9b4}
+.rc-row.st-done:hover{border-color:#5fbf86}
+.rc-row.st-cancel{background:var(--surface-2);opacity:.8}
 .rc-row .t{font-weight:600;font-size:14.5px;overflow-wrap:anywhere}
 .rc-row .m{font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
 .rc-row .r{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
@@ -217,7 +222,7 @@ function viewShift(){
   if(!RC.me && ['home','new','in','out'].includes(RC.view)) RC.view = 'hist';
   const pend = rcPending().length, myOpen = rcMyTasks().length, unread = rcUnreadPosts().length;
   const cur = ['new','in','out'].includes(RC.view) ? 'ho' : RC.view;
-  const nav = [...(RC.me ? [['home','Нүүр'],['ho','Handover', pend]] : []), ...(RC.hasTasks ? [['tasks','Task Assignment', myOpen]] : []), ...(RC.hasBoard ? [['board','Information Board', unread]] : []), ['hist','History'], ...(S.admin ? [['members','Хэрэглэгчид']] : [])];
+  const nav = [...(RC.me ? [['home','Нүүр'],['ho','Handover', pend]] : []), ['tasks','Task Assignment', myOpen], ...(RC.hasBoard ? [['board','Information Board', unread]] : []), ['hist','History'], ...(S.admin ? [['members','Хэрэглэгчид']] : [])];
   const me = RC.me;
   return `<div class="shell rc">
     <aside class="side">
@@ -234,11 +239,11 @@ function rcStatusChip(h){
   const due = h.due_date ? `<span class="chip ${rcOverdue(h) ? 'chip-bad' : 'chip-plain'}" title="Дуусгах хугацаа">${rcOverdue(h) ? 'Хэтэрсэн · ' : 'Хугацаа · '}${fmtDate(h.due_date)}</span>` : '';
   return due + (rcIsOpen(h) ? '<span class="chip chip-bad">Open</span>' : '<span class="chip chip-ok">Completed</span>');
 }
-function rcRow(h){
+function rcRow(h, tagged){
   const na = rcAttsOf(h.id).length, unread = rcIsRecipient(h) && rcIsOpen(h);
-  return `<button class="rc-row ${unread ? 'unread' : ''}" data-act="rc-open" data-id="${h.id}">
+  return `<button class="rc-row ${rcIsOpen(h) ? 'st-open' : 'st-done'} ${unread ? 'unread' : ''}" data-act="rc-open" data-id="${h.id}">
     <span><span class="t">${esc(h.subject)}</span><br><span class="m">${rcWho(h.from_name, h.from_dept, h.from_roster)} → <b>${esc(h.to_label || h.to_value)}</b> · ${rcTime(h.created_at)}</span></span>
-    <span class="r">${na ? `<span class="chip chip-plain" title="Хавсралт">${RCI.clip} ${na}</span>` : ''}${rcStatusChip(h)}</span></button>`;
+    <span class="r">${tagged ? '<span class="chip chip-plain">Handover</span>' : ''}${na ? `<span class="chip chip-plain" title="Хавсралт">${RCI.clip} ${na}</span>` : ''}${rcStatusChip(h)}</span></button>`;
 }
 function rcListHtml(list, empty){
   if(!list.length) return `<div class="panel empty">${empty}</div>`;
@@ -257,7 +262,7 @@ function rcHome(){
   <div class="rc-stats">${st(pend.length, 'Open — танд', 'in', '#dc2626', 'open')}${st(done.length, 'Completed — танд', 'in', '#15803d', 'done')}${st(sentOpen.length, 'Open — таны илгээсэн', 'out', '#b45309', 'open')}${RC.hasTasks ? st(mine.length, 'Миний ажил', 'tasks', '#15803d') : ''}${RC.hasBoard ? st(unread.length, 'Шинэ мэдээлэл', 'board', '#c2410c') : ''}</div>
   <div class="rc-menu">
     ${mi(pend.length ? 'in' : 'new', 'Handover', 'Ээлж хүлээлцэх мэдээлэл үлдээх', '#2563eb', RCI.ho)}
-    ${RC.hasTasks ? mi('tasks', 'Task Assignment', 'Ажил даалгах, гүйцэтгэл хянах', '#15803d', RCI.task) : ''}
+    ${mi('tasks', 'Task Assignment', 'Миний даалгасан, надад ирсэн ажил', '#15803d', RCI.task)}
     ${RC.hasBoard ? mi('board', 'Information Board', 'Мэдээ, мэдээлэл байршуулах', '#c2410c', RCI.board) : ''}
     ${mi('hist', 'History', 'Өмнөх мэдээлэл, ажлын түүх харах', '#7c3aed', RCI.hist)}
   </div>
@@ -474,22 +479,34 @@ function rcDueHtml(t){
 }
 function rcTaskRow(t){
   const forMe = rcTaskForMe(t) && rcTaskOpen(t);
-  return `<button class="rc-row ${forMe && t.status === 'new' ? 'unread' : ''}" data-act="rc-task" data-id="${t.id}">
+  return `<button class="rc-row ${rcTaskOpen(t) ? 'st-open' : t.status === 'done' ? 'st-done' : 'st-cancel'} ${forMe && t.status === 'new' ? 'unread' : ''}" data-act="rc-task" data-id="${t.id}">
     <span><span class="t">${esc(t.title)}</span><br><span class="m">Хариуцагч: <b>${esc(t.to_label || t.to_value)}</b> · Даалгасан: ${rcWho(t.from_name, t.from_dept, t.from_roster)}${rcDueHtml(t)}</span></span>
     <span class="r"><span class="chip chip-plain">Ажил</span>${t.priority === 'high' ? '<span class="chip chip-hi">Яаралтай</span>' : ''}<span class="chip ${RC_TCH[t.status]}">${RC_TST[t.status]}</span></span></button>`;
 }
+// Task Assignment: даалгавар + хугацаатай handover нэг дор. Нээлттэй — улаан, дууссан — ногоон.
+function rcWorkItems(scope){
+  const items = [];
+  const inScope = (forMe, byMe) => scope === 'all' || (scope === 'me' && forMe) || (scope === 'by' && byMe) || (scope === 'mine' && (forMe || byMe));
+  if(RC.hasTasks) for(const t of RC.tasks) if(inScope(rcTaskForMe(t), rcTaskMine(t)))
+    items.push({ open:rcTaskOpen(t), due:t.due_date, at:t.created_at, hi:t.priority === 'high', html:rcTaskRow(t) });
+  for(const h of RC.hs) if(inScope(rcIsRecipient(h), rcIsMine(h)))
+    items.push({ open:rcIsOpen(h), due:h.due_date, at:h.created_at, hi:false, html:rcRow(h, true) });
+  return items;
+}
 function rcTasks(){
-  if(!RC.hasTasks) return `${rcHead('Task Assignment')}<div class="panel panel-body"><p class="note">Supabase дээр шинэ shift_setup.sql-ийг дахин ажиллуулсны дараа нээгдэнэ.</p></div>`;
-  const f = RC.tf, base = f.scope === 'me' ? RC.tasks.filter(rcTaskForMe) : f.scope === 'by' ? RC.tasks.filter(rcTaskMine) : RC.tasks;
-  const list = base.filter(t => f.st === 'all' || (f.st === 'open' ? rcTaskOpen(t) : !rcTaskOpen(t)))
-    .sort((a, b) => (rcTaskOpen(b) - rcTaskOpen(a)) || (b.priority === 'high') - (a.priority === 'high') || String(a.due_date || '9999').localeCompare(String(b.due_date || '9999')) || b.created_at.localeCompare(a.created_at));
-  const tab = (k, v, l) => `<button class="btn btn-sm ${f[k] === v ? 'btn-primary' : ''}" data-act="rc-tf" data-k="${k}" data-v="${v}">${l}</button>`;
-  return `${rcHead('Task Assignment', 'Ажил даалгах, гүйцэтгэл хянах', RC.me ? '<button class="btn btn-primary" data-act="rc-task-new">+ Ажил даалгах</button>' : '')}
+  const f = RC.tf, all = rcWorkItems(f.scope);
+  const list = all.filter(x => f.st === 'all' || (f.st === 'open' ? x.open : !x.open))
+    .sort((a, b) => (b.open - a.open) || (b.hi - a.hi) || String(a.due || '9999').localeCompare(String(b.due || '9999')) || b.at.localeCompare(a.at));
+  const nOpen = all.filter(x => x.open).length, nDone = all.length - nOpen;
+  const tab = (k, v, l, cls) => `<button class="btn btn-sm ${f[k] === v ? 'btn-primary' : ''}" data-act="rc-tf" data-k="${k}" data-v="${v}"${f[k] === v && cls ? ` style="background:var(--${cls});border-color:var(--${cls})"` : ''}>${l}</button>`;
+  const cnt = sc => rcWorkItems(sc).filter(x => x.open).length;
+  return `${rcHead('Task Assignment', 'Таны даалгасан болон танд ирсэн ажил — нээлттэй нь улаан, дууссан нь ногоон', RC.me && RC.hasTasks ? '<button class="btn btn-primary" data-act="rc-task-new">+ Ажил даалгах</button>' : '')}
   <div class="toolbar" style="justify-content:space-between">
-    <span class="rc-tabs">${RC.me ? tab('scope', 'me', `Надад (${RC.tasks.filter(rcTaskForMe).filter(rcTaskOpen).length})`) + tab('scope', 'by', 'Миний даалгасан') : ''}${tab('scope', 'all', 'Бүгд')}</span>
-    <span class="rc-tabs">${tab('st', 'open', 'Нээлттэй')}${tab('st', 'closed', 'Дууссан')}${tab('st', 'all', 'Бүгд')}</span>
+    <span class="rc-tabs">${RC.me ? tab('scope', 'mine', `Миний бүх ажил (${cnt('mine')})`) + tab('scope', 'me', `Надад ирсэн (${cnt('me')})`) + tab('scope', 'by', `Миний даалгасан (${cnt('by')})`) : ''}${rcIsLead() ? tab('scope', 'all', 'Бүгд') : ''}</span>
+    <span class="rc-tabs">${tab('st', 'open', `Open (${nOpen})`, 'bad')}${tab('st', 'closed', `Completed (${nDone})`, 'ok')}${tab('st', 'all', 'Бүгд')}</span>
   </div>
-  ${list.length ? `<div class="rc-list">${list.map(rcTaskRow).join('')}</div>` : `<div class="panel empty">${f.st === 'open' ? 'Нээлттэй ажил алга.' : 'Ажил алга.'}</div>`}`;
+  ${!RC.hasTasks ? '<p class="note">Даалгавар (Task) хэсгийг нээхийн тулд Supabase дээр shift_setup.sql-ийг дахин ажиллуулна уу. Одоогоор зөвхөн handover харагдаж байна.</p>' : ''}
+  ${list.length ? `<div class="rc-list">${list.map(x => x.html).join('')}</div>` : `<div class="panel empty">${f.st === 'open' ? 'Нээлттэй ажил алга.' : 'Ажил алга.'}</div>`}`;
 }
 function rcTaskForm(pre = {}){
   const kind = pre.to_kind || 'person';
@@ -529,7 +546,7 @@ async function rcTaskSave(f){
     const { data, error } = await sb.from('rc_tasks').insert(row).select().single(); if(error) throw error; RC.tasks.unshift(data); return data;
   }, `Ажил даалгагдлаа → ${row.to_label}`);
   if(!t){ btn.disabled = false; return; }
-  closeModal(); RC.view = 'tasks'; RC.tf = { scope:rcTaskForMe(t) ? 'me' : 'by', st:'open' }; render(); window.scrollTo(0, 0);
+  closeModal(); RC.view = 'tasks'; RC.tf = { scope:'mine', st:'open' }; render(); window.scrollTo(0, 0);
 }
 
 /* ---------- INFORMATION BOARD ---------- */
