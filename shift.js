@@ -227,6 +227,7 @@ RCI.depts = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke=
 @keyframes rcdash{to{stroke-dashoffset:-20}}
 @media (prefers-reduced-motion:reduce){.rc-flow-p,.rc-map::before,.rc-map-top .cur,.rc-map-top .dot{animation:none}}
 .rc-zones{position:relative;z-index:1;display:grid;grid-template-columns:repeat(var(--zones),minmax(0,1fr));gap:clamp(60px,9vw,130px)}
+.rc-zcol{display:flex;flex-direction:column;gap:12px;min-width:0}
 .rc-zone{border:1px dashed rgba(0,255,170,.32);border-radius:10px;padding:8px;background:rgba(0,255,170,.025)}
 .rc-zone-h{display:flex;justify-content:space-between;align-items:baseline;margin:0 4px 8px;font-size:11px;color:#6fbfae;letter-spacing:.06em}
 .rc-zone-h b{font-size:12.5px;color:#5ff2c9;text-shadow:0 0 6px rgba(0,255,170,.5)}
@@ -413,11 +414,24 @@ function rcChime(){
 }
 // Хөтөч дууг зөвхөн хэрэглэгч хуудас дээр нэг ч удаа дарсны дараа тоглуулдаг — эхний дарахад бэлдэнэ
 document.addEventListener('pointerdown', () => { try{ rcAudio = rcAudio || new (window.AudioContext || window.webkitAudioContext)(); if(rcAudio.state === 'suspended') rcAudio.resume(); } catch{} }, { once:true, capture:true });
+// Илгээгчийн нэрийг дуудаж хэлнэ: "<Нэр> handover"
+function rcSpeak(text){
+  if(rcMuted() || !('speechSynthesis' in window)) return;
+  try{
+    const u = new SpeechSynthesisUtterance(text), vs = speechSynthesis.getVoices();
+    const v = vs.find(x => /^mn/i.test(x.lang)) || vs.find(x => /^en/i.test(x.lang) && /female|zira|samantha|google us/i.test(x.name)) || vs.find(x => /^en/i.test(x.lang));
+    if(v){ u.voice = v; u.lang = v.lang; } else u.lang = 'en-US';
+    u.rate = .95; u.pitch = 1; u.volume = 1;
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+  } catch(e){ console.warn('speak', e); }
+}
+if('speechSynthesis' in window) try{ speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices(); } catch{}
 const RC_TITLE = document.title;
 function rcTitleBadge(){ const n = RC.newCount || 0; document.title = n ? `(${n}) 🔔 Handover ирлээ — ${RC_TITLE}` : RC_TITLE; }
 document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible' && S.module === 'shift'){ RC.newCount = 0; rcTitleBadge(); } });
 function rcNotify(h){
   RC.newCount = (RC.newCount || 0) + 1; rcTitleBadge(); rcChime();
+  setTimeout(() => rcSpeak(`${h.from_name || 'New'} handover`), 1300);   // хонхны дараа нэрийг хэлнэ
   toast(`🔔 Танд handover ирлээ — ${h.from_name}: ${h.subject}`);
   try{
     if('Notification' in window && Notification.permission === 'granted'){
@@ -601,6 +615,12 @@ function rcTeamHtml(){
   for(const l of zones.values()) l.sort((a, b) => isSup(b) - isSup(a) || a.full_name.localeCompare(b.full_name));
   const rank = k => { const i = RC_ZONE_ORDER.indexOf(k); return i < 0 ? (k === '-' ? 99 : 50) : i; };
   const zk = [...zones.keys()].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+  // Хоёр багана: C1 (ба A) зүүн, C (ба B) баруун; бусдыг хүн цөөтэй тал руу
+  const cols = [[], []], cnt = [0, 0];
+  for(const k of zk){ const side = k === 'c1' || k === 'a' ? 0 : k === 'c' || k === 'b' ? 1 : (cnt[0] <= cnt[1] ? 0 : 1); cols[side].push(k); cnt[side] += zones.get(k).length; }
+  cols[1].sort((x, y) => (x === 'c' ? -1 : 0) - (y === 'c' ? -1 : 0));   // баруун талд C дээрээ (C1-тэй тэгш)
+  if(!cols[1].length) cols.pop(); else if(!cols[0].length) cols.shift();
+  const zoneHtml = k => `<div class="rc-zone" data-zone="${esc(k)}"><div class="rc-zone-h"><b>// ROSTER_${k === '-' ? 'NONE' : esc(String(zones.get(k)[0].roster).toUpperCase())}</b><span>${String(zones.get(k).length).padStart(2, '0')} node</span></div><div class="rc-zone-b">${zones.get(k).map(card).join('')}</div></div>`;
   const card = m => { const pr = rcProf(m), l = load(m), self = m.email === me.email, sup = isSup(m);
     return `<div class="rc-pc rc-mp ${self ? 'me' : ''} ${sup ? 'sup' : ''}" data-node="${esc(m.email)}">
       <span class="rc-mp-av">${avatar(pr, 'sm')}<i class="${l ? 'busy' : 'idle'}" title="${l ? l + ' нээлттэй ажил' : 'Нээлттэй ажилгүй'}"></i></span>
@@ -608,9 +628,9 @@ function rcTeamHtml(){
       ${self ? '' : `<span class="rc-mp-a"><button class="rc-ib" data-act="rc-quick" data-k="ho" data-to="${esc(m.email)}" title="Handover илгээх" aria-label="${esc(m.full_name)} руу handover илгээх">${RCI.ho}</button>${RC.hasTasks ? `<button class="rc-ib" data-act="rc-quick" data-k="task" data-to="${esc(m.email)}" title="Ажил даалгах" aria-label="${esc(m.full_name)}-д ажил даалгах">${RCI.task}</button>` : ''}</span>`}</div>`; };
   const flows = rcTeamFlows(team);
   return `<section class="rc-box"><h2>${RCI.members} Миний алба — ${esc(me.dept)} <small>${team.length} хүн · ${flows.length ? flows.length + ' нээлттэй handover замдаа' : 'картаас шууд илгээнэ'}</small></h2>
-    <div class="rc-map" id="rc-map" style="--zones:${zk.length}"><svg class="rc-map-svg" aria-hidden="true"></svg>
+    <div class="rc-map" id="rc-map" style="--zones:${cols.length}"><svg class="rc-map-svg" aria-hidden="true"></svg>
       <div class="rc-map-top"><span>&gt; SHIFT_NET :: ${esc(String(me.dept || '').toUpperCase())}<i class="cur">_</i></span><span>${team.length} NODES · ${flows.length} LIVE${flows.length ? ' <b class="dot"></b>' : ''}</span></div>
-      <div class="rc-zones">${zk.map(k => `<div class="rc-zone" data-zone="${esc(k)}"><div class="rc-zone-h"><b>// ROSTER_${k === '-' ? 'NONE' : esc(String(zones.get(k)[0].roster).toUpperCase())}</b><span>${String(zones.get(k).length).padStart(2, '0')} node</span></div><div class="rc-zone-b">${zones.get(k).map(card).join('')}</div></div>`).join('')}</div>
+      <div class="rc-zones">${cols.map(col => `<div class="rc-zcol">${col.map(zoneHtml).join('')}</div>`).join('')}</div>
     </div>
     ${flows.length ? `<p class="rc-map-leg"><span style="color:#00e5ff">━ нээлттэй</span><span style="color:#ffd166">━ хаах хүсэлт</span><span style="color:#ff4d6d">━ хугацаа хэтэрсэн</span><span>✉ сум дээр дарвал handover нээгдэнэ</span></p>` : ''}</section>`;
 }
@@ -1302,8 +1322,8 @@ const RC_ACT = {
   'rc-task': a => rcShowTask(Number(a.dataset.id)),
   'rc-df': a => { const f = RC.df || (RC.df = { dept:'', st:'open', conf:false }); const k = a.dataset.k, v = a.dataset.v; if(k === 'conf') f.conf = !!v; else if(k === 'dept') f.dept = f.dept === v ? '' : v; else f[k] = v; render(); },
   'rc-notif': async () => { const st = rcNotifState();
-    if(st.can && st.p === 'default'){ const r = await Notification.requestPermission(); try{ localStorage.removeItem('rc_mute'); } catch{} rcChime(); toast(r === 'granted' ? 'Мэдэгдэл асаалаа — handover ирэхэд дуугарч, дэлгэцэнд гарна' : 'Хөтөч мэдэгдэл зөвшөөрөөгүй — зөвхөн дуу, сайт дээрх мэдэгдэл ажиллана'); }
-    else if(st.mute){ try{ localStorage.removeItem('rc_mute'); } catch{} rcChime(); toast('Дуут мэдэгдэл асаалаа'); }
+    if(st.can && st.p === 'default'){ const r = await Notification.requestPermission(); try{ localStorage.removeItem('rc_mute'); } catch{} rcChime(); setTimeout(() => rcSpeak(`${RC.me?.full_name || 'Test'} handover`), 1300); toast(r === 'granted' ? 'Мэдэгдэл асаалаа — handover ирэхэд дуугарч, илгээгчийн нэрийг хэлж, дэлгэцэнд гарна' : 'Хөтөч мэдэгдэл зөвшөөрөөгүй — зөвхөн дуу, сайт дээрх мэдэгдэл ажиллана'); }
+    else if(st.mute){ try{ localStorage.removeItem('rc_mute'); } catch{} rcChime(); setTimeout(() => rcSpeak(`${RC.me?.full_name || 'Test'} handover`), 1300); toast('Дуут мэдэгдэл асаалаа'); }
     else { try{ localStorage.setItem('rc_mute', '1'); } catch{} toast('Дуут мэдэгдэл унтраалаа'); }
     render(); },
   'rc-tf': a => { RC.tf[a.dataset.k] = a.dataset.v; render(); },
