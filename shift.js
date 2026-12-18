@@ -431,11 +431,12 @@ async function rcWatchTick(){
   try{
     if(RC.seenId == null){ const r = await sb.from('rc_handovers').select('id').order('id', { ascending:false }).limit(1); if(!r.error) RC.seenId = r.data?.[0]?.id || 0; return; }
     const r = await sb.from('rc_handovers').select('id,from_name,from_email,subject,to_kind,to_value,to_dept,sender_id,created_at').gt('id', RC.seenId).order('id').limit(30);
-    if(r.error || !r.data.length) return;
+    if(r.error || !r.data.length){ if(!r.error && S.module === 'shift' && RC.loadedAt > 0 && Date.now() - RC.loadedAt > 25000 && document.visibilityState === 'visible') rcRefresh(true); return; }
     RC.seenId = r.data[r.data.length - 1].id;
     const mine = r.data.filter(h => h.sender_id !== S.user?.id && rcIsRecipient(h));
     for(const h of mine.slice(-3)) rcNotify(h);
     if(mine.length && S.module === 'shift' && RC.loadedAt > 0) rcRefresh(true);
+    else if(S.module === 'shift' && RC.loadedAt > 0 && Date.now() - RC.loadedAt > 25000 && document.visibilityState === 'visible') rcRefresh(true);  // бусдын хаасан, хүсэлт илгээснийг шинэчилнэ
   } catch(e){ console.warn('watch', e); }
   finally{ RC.watchBusy = false; }
 }
