@@ -226,7 +226,7 @@ RCI.depts = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke=
 .rc-env{filter:drop-shadow(0 0 5px rgba(0,229,255,.8))}
 @keyframes rcdash{to{stroke-dashoffset:-20}}
 @media (prefers-reduced-motion:reduce){.rc-flow-p,.rc-map::before,.rc-map-top .cur,.rc-map-top .dot{animation:none}}
-.rc-zones{position:relative;z-index:1;display:grid;grid-template-columns:repeat(var(--zones),minmax(0,1fr));gap:clamp(60px,9vw,130px)}
+.rc-zones{position:relative;z-index:1;display:grid;grid-template-columns:repeat(var(--zones),minmax(0,360px));justify-content:space-between;gap:clamp(60px,9vw,130px)}
 .rc-zcol{display:flex;flex-direction:column;gap:12px;min-width:0}
 .rc-zone{border:1px dashed rgba(0,255,170,.32);border-radius:10px;padding:8px;background:rgba(0,255,170,.025)}
 .rc-zone-h{display:flex;justify-content:space-between;align-items:baseline;margin:0 4px 8px;font-size:11px;color:#6fbfae;letter-spacing:.06em}
@@ -612,7 +612,8 @@ function rcTeamHtml(){
   const zones = new Map();
   const isSup = m => /superintendent/i.test(rcProf(m).position || '');
   for(const m of team){ const k = rcLc(m.roster) || '-'; if(!zones.has(k)) zones.set(k, []); zones.get(k).push(m); }
-  for(const l of zones.values()) l.sort((a, b) => isSup(b) - isSup(a) || a.full_name.localeCompare(b.full_name));
+  const lvl = m => { const p = rcProf(m).position || ''; return /superintendent/i.test(p) ? 2 : /senior|ахлах/i.test(p) ? 1 : 0; };   // Superintendent → Senior → бусад
+  for(const l of zones.values()) l.sort((a, b) => lvl(b) - lvl(a) || a.full_name.localeCompare(b.full_name));
   const rank = k => { const i = RC_ZONE_ORDER.indexOf(k); return i < 0 ? (k === '-' ? 99 : 50) : i; };
   const zk = [...zones.keys()].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
   // Хоёр багана: C1 (ба A) зүүн, C (ба B) баруун; бусдыг хүн цөөтэй тал руу
