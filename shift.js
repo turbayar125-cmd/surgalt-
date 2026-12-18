@@ -413,11 +413,24 @@ function rcChime(){
 }
 // Хөтөч дууг зөвхөн хэрэглэгч хуудас дээр нэг ч удаа дарсны дараа тоглуулдаг — эхний дарахад бэлдэнэ
 document.addEventListener('pointerdown', () => { try{ rcAudio = rcAudio || new (window.AudioContext || window.webkitAudioContext)(); if(rcAudio.state === 'suspended') rcAudio.resume(); } catch{} }, { once:true, capture:true });
+// Илгээгчийн нэрийг дуудаж хэлнэ: "<Нэр> handover"
+function rcSpeak(text){
+  if(rcMuted() || !('speechSynthesis' in window)) return;
+  try{
+    const u = new SpeechSynthesisUtterance(text), vs = speechSynthesis.getVoices();
+    const v = vs.find(x => /^mn/i.test(x.lang)) || vs.find(x => /^en/i.test(x.lang) && /female|zira|samantha|google us/i.test(x.name)) || vs.find(x => /^en/i.test(x.lang));
+    if(v){ u.voice = v; u.lang = v.lang; } else u.lang = 'en-US';
+    u.rate = .95; u.pitch = 1; u.volume = 1;
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+  } catch(e){ console.warn('speak', e); }
+}
+if('speechSynthesis' in window) try{ speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices(); } catch{}
 const RC_TITLE = document.title;
 function rcTitleBadge(){ const n = RC.newCount || 0; document.title = n ? `(${n}) 🔔 Handover ирлээ — ${RC_TITLE}` : RC_TITLE; }
 document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible' && S.module === 'shift'){ RC.newCount = 0; rcTitleBadge(); } });
 function rcNotify(h){
   RC.newCount = (RC.newCount || 0) + 1; rcTitleBadge(); rcChime();
+  setTimeout(() => rcSpeak(`${h.from_name || 'New'} handover`), 1300);   // хонхны дараа нэрийг хэлнэ
   toast(`🔔 Танд handover ирлээ — ${h.from_name}: ${h.subject}`);
   try{
     if('Notification' in window && Notification.permission === 'granted'){
@@ -1302,8 +1315,8 @@ const RC_ACT = {
   'rc-task': a => rcShowTask(Number(a.dataset.id)),
   'rc-df': a => { const f = RC.df || (RC.df = { dept:'', st:'open', conf:false }); const k = a.dataset.k, v = a.dataset.v; if(k === 'conf') f.conf = !!v; else if(k === 'dept') f.dept = f.dept === v ? '' : v; else f[k] = v; render(); },
   'rc-notif': async () => { const st = rcNotifState();
-    if(st.can && st.p === 'default'){ const r = await Notification.requestPermission(); try{ localStorage.removeItem('rc_mute'); } catch{} rcChime(); toast(r === 'granted' ? 'Мэдэгдэл асаалаа — handover ирэхэд дуугарч, дэлгэцэнд гарна' : 'Хөтөч мэдэгдэл зөвшөөрөөгүй — зөвхөн дуу, сайт дээрх мэдэгдэл ажиллана'); }
-    else if(st.mute){ try{ localStorage.removeItem('rc_mute'); } catch{} rcChime(); toast('Дуут мэдэгдэл асаалаа'); }
+    if(st.can && st.p === 'default'){ const r = await Notification.requestPermission(); try{ localStorage.removeItem('rc_mute'); } catch{} rcChime(); setTimeout(() => rcSpeak(`${RC.me?.full_name || 'Test'} handover`), 1300); toast(r === 'granted' ? 'Мэдэгдэл асаалаа — handover ирэхэд дуугарч, илгээгчийн нэрийг хэлж, дэлгэцэнд гарна' : 'Хөтөч мэдэгдэл зөвшөөрөөгүй — зөвхөн дуу, сайт дээрх мэдэгдэл ажиллана'); }
+    else if(st.mute){ try{ localStorage.removeItem('rc_mute'); } catch{} rcChime(); setTimeout(() => rcSpeak(`${RC.me?.full_name || 'Test'} handover`), 1300); toast('Дуут мэдэгдэл асаалаа'); }
     else { try{ localStorage.setItem('rc_mute', '1'); } catch{} toast('Дуут мэдэгдэл унтраалаа'); }
     render(); },
   'rc-tf': a => { RC.tf[a.dataset.k] = a.dataset.v; render(); },
