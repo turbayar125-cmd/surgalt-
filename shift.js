@@ -610,9 +610,10 @@ function rcTeamHtml(){
   if(team.length < 2) return '';
   const load = m => RC.hs.filter(h => rcSt(h) !== 'completed' && rcIsRecipient(h, m) && h.to_kind === 'person').length + RC.tasks.filter(t => rcTaskOpen(t) && t.to_kind === 'person' && rcLc(t.to_value) === m.email).length;
   const zones = new Map();
-  const isSup = m => /superintendent/i.test(rcProf(m).position || '');
+  const isSup = m => /superintendent|manager/i.test(rcProf(m).position || '');
   for(const m of team){ const k = rcLc(m.roster) || '-'; if(!zones.has(k)) zones.set(k, []); zones.get(k).push(m); }
-  const lvl = m => { const p = rcProf(m).position || ''; return /superintendent/i.test(p) ? 3 : /senior|ахлах/i.test(p) ? 2 : /survey|engineer|инженер/i.test(p) ? 1 : 0; };   // Superintendent → Senior → Survey/Engineer → бусад (Shift master г.м.)
+  const lvl = m => { const p = rcProf(m).position || ''; return /superintendent|manager|менежер/i.test(p) ? 5 : /senior|ахлах/i.test(p) ? 4 : /fixed\s*plant/i.test(p) ? 3 : /planning|төлөвлө/i.test(p) ? 2 : /survey|engineer|инженер/i.test(p) ? 1 : 0; };
+  // Дараалал: Manager/Superintendent → Senior → Fixed Plant Engineer → Planning Engineer → бусад инженер, Survey → Shift master г.м.
   for(const l of zones.values()) l.sort((a, b) => lvl(b) - lvl(a) || a.full_name.localeCompare(b.full_name));
   const rank = k => { const i = RC_ZONE_ORDER.indexOf(k); return i < 0 ? (k === '-' ? 99 : 50) : i; };
   const zk = [...zones.keys()].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
@@ -625,7 +626,7 @@ function rcTeamHtml(){
   const card = m => { const pr = rcProf(m), l = load(m), self = m.email === me.email, sup = isSup(m);
     return `<div class="rc-pc rc-mp ${self ? 'me' : ''} ${sup ? 'sup' : ''}" data-node="${esc(m.email)}">
       <span class="rc-mp-av">${avatar(pr, 'sm')}<i class="${l ? 'busy' : 'idle'}" title="${l ? l + ' нээлттэй ажил' : 'Нээлттэй ажилгүй'}"></i></span>
-      <span class="rc-mp-t"><b>${esc(m.full_name)}${self ? ' <em>· Та</em>' : ''}</b><small>${sup ? '<span class="rc-sup">SUPT</span>' : ''}${esc(pr.position || '—')}${l ? ` · <span class="ld">${l} нээлттэй</span>` : ''}</small></span>
+      <span class="rc-mp-t"><b>${esc(m.full_name)}${self ? ' <em>· Та</em>' : ''}</b><small>${sup ? `<span class="rc-sup">${/manager/i.test(pr.position || '') ? 'MGR' : 'SUPT'}</span>` : ''}${esc(pr.position || '—')}${l ? ` · <span class="ld">${l} нээлттэй</span>` : ''}</small></span>
       ${self ? '' : `<span class="rc-mp-a"><button class="rc-ib" data-act="rc-quick" data-k="ho" data-to="${esc(m.email)}" title="Handover илгээх" aria-label="${esc(m.full_name)} руу handover илгээх">${RCI.ho}</button>${RC.hasTasks ? `<button class="rc-ib" data-act="rc-quick" data-k="task" data-to="${esc(m.email)}" title="Ажил даалгах" aria-label="${esc(m.full_name)}-д ажил даалгах">${RCI.task}</button>` : ''}</span>`}</div>`; };
   const flows = rcTeamFlows(team);
   return `<section class="rc-box"><h2>${RCI.members} Миний алба — ${esc(me.dept)} <small>${team.length} хүн · ${flows.length ? flows.length + ' нээлттэй handover замдаа' : 'картаас шууд илгээнэ'}</small></h2>
