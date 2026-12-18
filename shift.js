@@ -227,6 +227,8 @@ RCI.depts = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke=
 @keyframes rcdash{to{stroke-dashoffset:-20}}
 @media (prefers-reduced-motion:reduce){.rc-flow-p,.rc-map::before,.rc-map-top .cur,.rc-map-top .dot{animation:none}}
 .rc-zones{position:relative;z-index:1;display:grid;grid-template-columns:repeat(var(--zones),minmax(0,360px));justify-content:space-between;gap:clamp(60px,9vw,130px)}
+.rc-ztop{position:relative;z-index:1;display:flex;justify-content:center;gap:12px;margin-bottom:14px}
+.rc-ztop .rc-zone{width:min(360px,100%)}
 .rc-zcol{display:flex;flex-direction:column;gap:12px;min-width:0}
 .rc-zone{border:1px dashed rgba(0,255,170,.32);border-radius:10px;padding:8px;background:rgba(0,255,170,.025)}
 .rc-zone-h{display:flex;justify-content:space-between;align-items:baseline;margin:0 4px 8px;font-size:11px;color:#6fbfae;letter-spacing:.06em}
@@ -619,7 +621,8 @@ function rcTeamHtml(){
   const zk = [...zones.keys()].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
   // Хоёр багана: C1 (ба A) зүүн, C (ба B) баруун; бусдыг хүн цөөтэй тал руу
   const cols = [[], []], cnt = [0, 0];
-  for(const k of zk){ const side = k === 'c1' || k === 'a' ? 0 : k === 'c' || k === 'b' ? 1 : (cnt[0] <= cnt[1] ? 0 : 1); cols[side].push(k); cnt[side] += zones.get(k).length; }
+  const top = zk.filter(k => k === '7/7');   // өдрийн ээлж (7/7) — голд, дээд талд
+  for(const k of zk.filter(k => !top.includes(k))){ const side = k === 'c1' || k === 'a' ? 0 : k === 'c' || k === 'b' ? 1 : (cnt[0] <= cnt[1] ? 0 : 1); cols[side].push(k); cnt[side] += zones.get(k).length; }
   cols[1].sort((x, y) => (x === 'c' ? -1 : 0) - (y === 'c' ? -1 : 0));   // баруун талд C дээрээ (C1-тэй тэгш)
   if(!cols[1].length) cols.pop(); else if(!cols[0].length) cols.shift();
   const zoneHtml = k => `<div class="rc-zone" data-zone="${esc(k)}"><div class="rc-zone-h"><b>// ROSTER_${k === '-' ? 'NONE' : esc(String(zones.get(k)[0].roster).toUpperCase())}</b><span>${String(zones.get(k).length).padStart(2, '0')} node</span></div><div class="rc-zone-b">${zones.get(k).map(card).join('')}</div></div>`;
@@ -632,6 +635,7 @@ function rcTeamHtml(){
   return `<section class="rc-box"><h2>${RCI.members} Миний алба — ${esc(me.dept)} <small>${team.length} хүн · ${flows.length ? flows.length + ' нээлттэй handover замдаа' : 'картаас шууд илгээнэ'}</small></h2>
     <div class="rc-map" id="rc-map" style="--zones:${cols.length}"><svg class="rc-map-svg" aria-hidden="true"></svg>
       <div class="rc-map-top"><span>&gt; SHIFT_NET :: ${esc(String(me.dept || '').toUpperCase())}<i class="cur">_</i></span><span>${team.length} NODES · ${flows.length} LIVE${flows.length ? ' <b class="dot"></b>' : ''}</span></div>
+      ${top.length ? `<div class="rc-ztop">${top.map(zoneHtml).join('')}</div>` : ''}
       <div class="rc-zones">${cols.map(col => `<div class="rc-zcol">${col.map(zoneHtml).join('')}</div>`).join('')}</div>
     </div>
     ${flows.length ? `<p class="rc-map-leg"><span style="color:#00e5ff">━ нээлттэй</span><span style="color:#ffd166">━ хаах хүсэлт</span><span style="color:#ff4d6d">━ хугацаа хэтэрсэн</span><span>✉ сум дээр дарвал handover нээгдэнэ</span></p>` : ''}</section>`;
@@ -1217,7 +1221,7 @@ function rcMemForm(m){
     <div class="field"><label for="rm-email">Имэйл (нэвтрэх)</label><input class="inp" id="rm-email" name="email" type="email" required value="${esc(m.email || '')}" ${isNew ? '' : 'readonly'}></div>
     <div class="field"><label for="rm-name">Овог нэр</label><input class="inp" id="rm-name" name="full_name" required value="${esc(m.full_name || '')}"></div>
     <div class="grid2"><div class="field"><label for="rm-dept">Алба</label><input class="inp" id="rm-dept" name="dept" list="rm-depts" value="${esc(m.dept || '')}" placeholder="BP, CP, MT…"><datalist id="rm-depts">${rcDeptList().map(d => `<option value="${esc(d)}">`).join('')}</datalist></div>
-      <div class="field"><label for="rm-roster">Ээлж (Roster)</label><select class="inp" id="rm-roster" name="roster"><option value="">— Ээлжгүй —</option>${[...new Set([...RC_ROSTERS, ...(m.roster && !RC_ROSTERS.includes(m.roster) ? [m.roster] : [])])].map(r => `<option value="${r}" ${r === m.roster ? 'selected' : ''}>Roster ${r}</option>`).join('')}</select></div></div>
+      <div class="field"><label for="rm-roster">Ээлж (Roster)</label><select class="inp" id="rm-roster" name="roster"><option value="">— Ээлжгүй —</option>${[...new Set([...RC_ROSTERS, '7/7', ...(m.roster && !RC_ROSTERS.includes(m.roster) ? [m.roster] : [])])].map(r => `<option value="${esc(r)}" ${r === m.roster ? 'selected' : ''}>Roster ${esc(r)}${r === '7/7' ? ' (өдрийн ээлж)' : ''}</option>`).join('')}</select></div></div>
     <div class="field"><label for="rm-role">Эрх</label><select class="inp" id="rm-role" name="role"><option value="member" ${!RC_ROLE[m.role] ? 'selected' : ''}>Ажилтан — өөрт болон албандаа хамаарахыг харна</option><option value="lead" ${m.role === 'lead' ? 'selected' : ''}>Ахлах — бүх албаны handover (нууцлалтайгаас бусад)</option><option value="supervisor" ${m.role === 'supervisor' ? 'selected' : ''}>Хянагч — бүх албаны бүх handover, нууцлалтайг ч</option></select></div>
     <label class="check"><input type="checkbox" name="training_access" ${m.training_access ? 'checked' : ''}> Сургалтын хэсгийг бас харах</label>
     <label class="check"><input type="checkbox" name="active" ${m.active ? 'checked' : ''}> Идэвхтэй (чагтыг авбал нэвтрэх эрх хаагдана, түүх хадгалагдана)</label>
