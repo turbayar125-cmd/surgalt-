@@ -227,6 +227,8 @@ RCI.depts = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke=
 @keyframes rcdash{to{stroke-dashoffset:-20}}
 @media (prefers-reduced-motion:reduce){.rc-flow-p,.rc-map::before,.rc-map-top .cur,.rc-map-top .dot{animation:none}}
 .rc-zones{position:relative;z-index:1;display:grid;grid-template-columns:repeat(var(--zones),minmax(0,360px));justify-content:space-between;gap:clamp(60px,9vw,130px)}
+.rc-zhead{position:relative;z-index:1;display:flex;justify-content:center;gap:12px;margin-bottom:12px}
+.rc-zhead .rc-pc.rc-mp{width:min(340px,100%)}
 .rc-ztop{position:relative;z-index:1;display:flex;justify-content:center;gap:12px;margin-bottom:14px}
 .rc-ztop .rc-zone{width:min(360px,100%)}
 .rc-zcol{display:flex;flex-direction:column;gap:12px;min-width:0}
@@ -605,6 +607,7 @@ function rcHome(){
 // Миний албаны хүмүүс — профайл, ачаалал, шууд илгээх
 // Миний алба: ээлжээр (C1 зүүн, C баруун) хуваасан цэнхэр "газрын зураг" — нээлттэй handover-ыг захидал гүйж буй сумаар харуулна
 const RC_ZONE_ORDER = ['c1', 'a', 'b', 'c'];
+const RC_DIR_RE = /d[ie]?r[ie]?ct[oe]r|захирал|директор/i;   // Director (Drictor гэх мэт алдаатай бичсэнийг ч)
 function rcTeamHtml(){
   const me = RC.me; if(!me) return '';
   const d = rcLc(me.dept);
@@ -613,10 +616,12 @@ function rcTeamHtml(){
   if(team.length < 2) return '';
   const load = m => RC.hs.filter(h => rcSt(h) !== 'completed' && rcIsRecipient(h, m) && h.to_kind === 'person').length + RC.tasks.filter(t => rcTaskOpen(t) && t.to_kind === 'person' && rcLc(t.to_value) === m.email).length;
   const zones = new Map();
-  const isSup = m => /superintendent|manager|director/i.test(rcProf(m).position || '');
-  for(const m of team){ const k = rcLc(m.roster) || '-'; if(!zones.has(k)) zones.set(k, []); zones.get(k).push(m); }
-  const lvl = m => { const p = rcProf(m).position || ''; return /director|захирал/i.test(p) ? 6 : /superintendent|manager|менежер/i.test(p) ? 5 : /senior|ахлах/i.test(p) ? 4 : /fixed\s*plant/i.test(p) ? 3 : /planning|төлөвлө/i.test(p) ? 2 : /survey|engineer|инженер/i.test(p) ? 1 : 0; };
+  const isSup = m => /superintendent|manager/i.test(rcProf(m).position || '') || RC_DIR_RE.test(rcProf(m).position || '');
+  const lvl = m => { const p = rcProf(m).position || ''; return RC_DIR_RE.test(p) ? 6 : /superintendent|manager|менежер/i.test(p) ? 5 : /senior|ахлах/i.test(p) ? 4 : /fixed\s*plant/i.test(p) ? 3 : /planning|төлөвлө/i.test(p) ? 2 : /survey|engineer|инженер/i.test(p) ? 1 : 0; };
   // Дараалал: Manager/Superintendent → Senior → Fixed Plant Engineer → Planning Engineer → бусад инженер, Survey → Shift master г.м.
+  const heads = team.filter(m => lvl(m) === 6 || (lvl(m) === 5 && !String(m.roster || '').trim()))   // Захирал, ээлжгүй менежер — бүсээс гадна, хамгийн дээр голд
+    .sort((a, b) => lvl(b) - lvl(a) || a.full_name.localeCompare(b.full_name));
+  for(const m of team){ if(heads.includes(m)) continue; const k = rcLc(m.roster) || '-'; if(!zones.has(k)) zones.set(k, []); zones.get(k).push(m); }
   for(const l of zones.values()) l.sort((a, b) => lvl(b) - lvl(a) || a.full_name.localeCompare(b.full_name));
   const rank = k => { const i = RC_ZONE_ORDER.indexOf(k); return i < 0 ? (k === '-' ? 99 : 50) : i; };
   const zk = [...zones.keys()].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
@@ -630,12 +635,13 @@ function rcTeamHtml(){
   const card = m => { const pr = rcProf(m), l = load(m), self = m.email === me.email, sup = isSup(m);
     return `<div class="rc-pc rc-mp ${self ? 'me' : ''} ${sup ? 'sup' : ''}" data-node="${esc(m.email)}">
       <span class="rc-mp-av">${avatar(pr, 'sm')}<i class="${l ? 'busy' : 'idle'}" title="${l ? l + ' нээлттэй ажил' : 'Нээлттэй ажилгүй'}"></i></span>
-      <span class="rc-mp-t"><b>${esc(m.full_name)}${self ? ' <em>· Та</em>' : ''}</b><small>${sup ? `<span class="rc-sup">${/director/i.test(pr.position || '') ? 'DIR' : /manager/i.test(pr.position || '') ? 'MGR' : 'SUPT'}</span>` : ''}${esc(pr.position || '—')}${l ? ` · <span class="ld">${l} нээлттэй</span>` : ''}</small></span>
+      <span class="rc-mp-t"><b>${esc(m.full_name)}${self ? ' <em>· Та</em>' : ''}</b><small>${sup ? `<span class="rc-sup">${RC_DIR_RE.test(pr.position || '') ? 'DIR' : /manager/i.test(pr.position || '') ? 'MGR' : 'SUPT'}</span>` : ''}${esc(pr.position || '—')}${l ? ` · <span class="ld">${l} нээлттэй</span>` : ''}</small></span>
       ${self ? '' : `<span class="rc-mp-a"><button class="rc-ib" data-act="rc-quick" data-k="ho" data-to="${esc(m.email)}" title="Handover илгээх" aria-label="${esc(m.full_name)} руу handover илгээх">${RCI.ho}</button>${RC.hasTasks ? `<button class="rc-ib" data-act="rc-quick" data-k="task" data-to="${esc(m.email)}" title="Ажил даалгах" aria-label="${esc(m.full_name)}-д ажил даалгах">${RCI.task}</button>` : ''}</span>`}</div>`; };
   const flows = rcTeamFlows(team);
   return `<section class="rc-box"><h2>${RCI.members} Миний алба — ${esc(me.dept)} <small>${team.length} хүн · ${flows.length ? flows.length + ' нээлттэй handover замдаа' : 'картаас шууд илгээнэ'}</small></h2>
     <div class="rc-map" id="rc-map" style="--zones:${cols.length}"><svg class="rc-map-svg" aria-hidden="true"></svg>
       <div class="rc-map-top"><span>&gt; SHIFT_NET :: ${esc(String(me.dept || '').toUpperCase())}<i class="cur">_</i></span><span>${team.length} NODES · ${flows.length} LIVE${flows.length ? ' <b class="dot"></b>' : ''}</span></div>
+      ${heads.length ? `<div class="rc-zhead">${heads.map(card).join('')}</div>` : ''}
       ${top.length ? `<div class="rc-ztop">${top.map(zoneHtml).join('')}</div>` : ''}
       <div class="rc-zones">${cols.map(col => `<div class="rc-zcol">${col.map(zoneHtml).join('')}</div>`).join('')}</div>
     </div>
