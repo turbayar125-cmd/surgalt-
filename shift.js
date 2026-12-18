@@ -38,6 +38,7 @@ const RCI = {
 };
 
 RCI.tasks = RCI.task;
+RCI.bell = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>';
 RCI.depts = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-5h6v5M9 10h.01M15 10h.01"/></svg>';
 
 /* ---------- CSS ---------- */
@@ -164,6 +165,10 @@ RCI.depts = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke=
 .rc-dhead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:4px 0 12px}
 .rc-dhead h2{font-size:18px;margin:0}
 .rc-dhead .btn svg{width:13px;height:13px;vertical-align:-2px}
+.rc-notif-ask{background:#e8f1fb;border:1px solid #b9d3f0;color:#123a63}
+.rc-notif-ask svg{flex:none}
+.rc-bell.on{color:#7ee2a8}.rc-bell.off{opacity:.6}
+.rc-bell:not(.on):not(.off){color:#ffd166}
 .rc-rp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .rc-rp-i{display:flex;flex-direction:column;align-items:center;gap:2px;border:1px solid var(--line);border-radius:12px;padding:10px 6px;cursor:pointer;background:var(--surface);position:relative}
 .rc-rp-i:hover{border-color:var(--faint)}
@@ -202,30 +207,51 @@ RCI.depts = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke=
 .rc-n.hot{box-shadow:0 0 0 2px var(--fg-c) inset}
 .rc-n:hover{filter:brightness(.97)}
 .rc-todo{display:flex;flex-direction:column;gap:8px}
-.rc-map{position:relative;border-radius:16px;padding:18px 22px;overflow:hidden;color:#fff;
-  background:radial-gradient(ellipse at 20% 30%,rgba(255,255,255,.10) 0 18%,transparent 19%),radial-gradient(ellipse at 78% 70%,rgba(255,255,255,.08) 0 22%,transparent 23%),
-  repeating-linear-gradient(0deg,rgba(255,255,255,.06) 0 1px,transparent 1px 40px),repeating-linear-gradient(90deg,rgba(255,255,255,.06) 0 1px,transparent 1px 40px),
-  linear-gradient(135deg,#0b4f8a 0%,#1565b0 45%,#0d5a9c 100%)}
+.rc-map{position:relative;border-radius:14px;padding:12px 16px 14px;overflow:hidden;color:#cfeee6;font-family:ui-monospace,'JetBrains Mono','Cascadia Code',Consolas,monospace;
+  background:radial-gradient(ellipse at 50% 0%,rgba(0,229,255,.16),transparent 60%),radial-gradient(ellipse at 100% 100%,rgba(57,255,20,.07),transparent 50%),
+  repeating-linear-gradient(0deg,rgba(0,255,170,.06) 0 1px,transparent 1px 24px),repeating-linear-gradient(90deg,rgba(0,255,170,.06) 0 1px,transparent 1px 24px),#040a12;
+  border:1px solid rgba(0,229,255,.28);box-shadow:inset 0 0 40px rgba(0,229,255,.08),0 6px 22px rgba(0,10,20,.35)}
+.rc-map::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:3;background:repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 1px,transparent 1px 3px)}
+.rc-map::before{content:"";position:absolute;left:0;right:0;top:-30%;height:30%;pointer-events:none;z-index:3;background:linear-gradient(180deg,transparent,rgba(0,229,255,.07),transparent);animation:rcscan 6s linear infinite}
+@keyframes rcscan{to{top:100%}}
+.rc-map-top{position:relative;z-index:1;display:flex;flex-wrap:wrap;gap:2px 12px;justify-content:space-between;font-size:11.5px;letter-spacing:.08em;color:#5ff2c9;margin:0 2px 10px;text-shadow:0 0 6px rgba(0,255,170,.45)}
+.rc-map-top .cur{font-style:normal;animation:rcblink 1s steps(1) infinite}
+.rc-map-top .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#39ff14;box-shadow:0 0 8px #39ff14;margin-left:4px;animation:rcblink 1.4s steps(1) infinite}
+@keyframes rcblink{50%{opacity:0}}
 .rc-map-svg{position:absolute;inset:0;pointer-events:none;z-index:2;overflow:visible}
 .rc-flow{pointer-events:auto;cursor:pointer}
-.rc-flow-hit{fill:none;stroke:transparent;stroke-width:16}
-.rc-flow-p{fill:none;stroke-width:2.2;stroke-dasharray:7 6;opacity:.85;animation:rcdash 1.2s linear infinite}
-.rc-flow:hover .rc-flow-p{stroke-width:3.4;opacity:1}
-.rc-env{filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
-@keyframes rcdash{to{stroke-dashoffset:-26}}
-@media (prefers-reduced-motion:reduce){.rc-flow-p{animation:none}}
-.rc-zones{position:relative;z-index:1;display:grid;grid-template-columns:repeat(var(--zones),minmax(0,1fr));gap:clamp(70px,12vw,170px)}
-.rc-zone{border:1.5px dashed rgba(255,255,255,.45);border-radius:14px;padding:10px;background:rgba(255,255,255,.06)}
-.rc-zone-h{display:flex;justify-content:space-between;align-items:baseline;margin:0 4px 10px;font-size:13px;color:rgba(255,255,255,.85)}
-.rc-zone-h b{font-size:15px;color:#fff;letter-spacing:.02em}
-.rc-zone-b{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
-.rc-map .rc-pc{background:rgba(255,255,255,.96);color:var(--fg);border-color:transparent;box-shadow:0 4px 14px rgba(5,30,60,.25)}
-.rc-map .rc-pc.me{outline:2px solid #ffd166}
-.rc-map .rc-pc em{font-style:normal;color:var(--muted);font-weight:500}
-.rc-map .rc-load.has{color:#c0262d;font-weight:600}
-.rc-map-leg{font-size:12px;color:var(--muted);margin:8px 2px 0}
-.rc-map-leg .env{display:inline-block;background:#1565b0;color:#fff;border-radius:4px;padding:0 4px;margin-right:4px}
-@media (max-width:760px){.rc-zones{grid-template-columns:1fr;gap:34px}.rc-map{padding:14px 34px}}
+.rc-flow-hit{fill:none;stroke:transparent;stroke-width:14}
+.rc-flow-p{fill:none;stroke-width:1.8;stroke-dasharray:5 5;opacity:.9;animation:rcdash 1s linear infinite;filter:drop-shadow(0 0 3px currentColor)}
+.rc-flow:hover .rc-flow-p{stroke-width:3}
+.rc-env{filter:drop-shadow(0 0 5px rgba(0,229,255,.8))}
+@keyframes rcdash{to{stroke-dashoffset:-20}}
+@media (prefers-reduced-motion:reduce){.rc-flow-p,.rc-map::before,.rc-map-top .cur,.rc-map-top .dot{animation:none}}
+.rc-zones{position:relative;z-index:1;display:grid;grid-template-columns:repeat(var(--zones),minmax(0,1fr));gap:clamp(60px,9vw,130px)}
+.rc-zone{border:1px dashed rgba(0,255,170,.32);border-radius:10px;padding:8px;background:rgba(0,255,170,.025)}
+.rc-zone-h{display:flex;justify-content:space-between;align-items:baseline;margin:0 4px 8px;font-size:11px;color:#6fbfae;letter-spacing:.06em}
+.rc-zone-h b{font-size:12.5px;color:#5ff2c9;text-shadow:0 0 6px rgba(0,255,170,.5)}
+.rc-zone-b{display:flex;flex-direction:column;gap:6px}
+.rc-map .rc-pc.rc-mp{display:flex;flex-direction:row;align-items:center;gap:9px;padding:6px 8px;border-radius:8px;background:rgba(8,22,36,.92);border:1px solid rgba(0,229,255,.22);color:#d9f7ee;box-shadow:none;transition:border-color .15s,box-shadow .15s}
+.rc-map .rc-pc.rc-mp:hover{border-color:rgba(0,229,255,.7);box-shadow:0 0 12px rgba(0,229,255,.25)}
+.rc-map .rc-pc.sup{border-color:rgba(255,209,102,.6);background:linear-gradient(90deg,rgba(255,209,102,.10),rgba(8,22,36,.92) 60%)}
+.rc-map .rc-pc.me{border-color:#39ff14;box-shadow:0 0 10px rgba(57,255,20,.3)}
+.rc-mp-av{position:relative;flex:none;display:inline-flex}
+.rc-mp-av .av{width:32px;height:32px;font-size:11px;box-shadow:0 0 0 1.5px rgba(0,229,255,.55)}
+.rc-mp-av i{position:absolute;right:-1px;bottom:-1px;width:9px;height:9px;border-radius:50%;border:1.5px solid #040a12}
+.rc-mp-av i.idle{background:#39ff14;box-shadow:0 0 5px #39ff14}.rc-mp-av i.busy{background:#ff4d6d;box-shadow:0 0 6px #ff4d6d}
+.rc-mp-t{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
+.rc-mp-t b{font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#eafff8}
+.rc-mp-t b em{font-style:normal;color:#39ff14;font-weight:500}
+.rc-mp-t small{font-size:10.5px;color:#7fb3a7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rc-mp-t .ld{color:#ff6b81}
+.rc-sup{display:inline-block;font-size:9px;font-weight:700;letter-spacing:.08em;color:#03101c;background:#ffd166;border-radius:3px;padding:0 4px;margin-right:5px;vertical-align:1px}
+.rc-mp-a{display:flex;gap:4px;flex:none}
+.rc-ib{width:28px;height:28px;display:grid;place-items:center;border-radius:6px;border:1px solid rgba(0,229,255,.35);background:transparent;color:#5ff2c9;cursor:pointer;padding:0}
+.rc-ib svg{width:14px;height:14px}
+.rc-ib:hover{background:rgba(0,229,255,.14);color:#fff;box-shadow:0 0 8px rgba(0,229,255,.4)}
+.rc-ib:focus-visible{outline:2px solid #00e5ff;outline-offset:1px}
+.rc-map-leg{font-size:11.5px;color:var(--muted);margin:8px 2px 0;display:flex;gap:14px;flex-wrap:wrap;font-family:ui-monospace,Consolas,monospace}
+@media (max-width:760px){.rc-zones{grid-template-columns:1fr;gap:26px}.rc-map{padding:12px 30px}}
 .rc-team{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
 .rc-pc{border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px;background:var(--surface)}
 .rc-pc-h{display:flex;gap:10px;align-items:center;min-width:0}
@@ -365,7 +391,60 @@ async function rcInit(){
   const r = await sb.from('rc_members').select('*').eq('email', rcEmail()).maybeSingle();
   if(r.error){ console.warn('rc_members:', r.error.message); RC.missing = true; RC.ready = true; return; }
   RC.ok = true; RC.me = r.data && r.data.active ? r.data : null; RC.ready = true;
+  if(RC.me) rcWatchStart();
 }
+// ---------- Шинэ handover ирэхэд: дуу (хонх), дэлгэцийн мэдэгдэл, табын гарчиг ----------
+// Сайт нээлттэй (аль ч хэсэгт) байх үед 30 секунд тутам шалгана. Сайт хаалттай үед имэйл очно.
+const rcMuted = () => { try{ return localStorage.getItem('rc_mute') === '1'; } catch{ return false; } };
+let rcAudio = null;
+function rcChime(){
+  if(rcMuted()) return;
+  try{
+    rcAudio = rcAudio || new (window.AudioContext || window.webkitAudioContext)();
+    if(rcAudio.state === 'suspended') rcAudio.resume();
+    const t0 = rcAudio.currentTime;
+    [[880, 0], [1318.5, .16], [1760, .32]].forEach(([f, d]) => {               // дин-дон-дин хонх
+      const o = rcAudio.createOscillator(), g = rcAudio.createGain();
+      o.type = 'sine'; o.frequency.value = f; o.connect(g); g.connect(rcAudio.destination);
+      g.gain.setValueAtTime(0, t0 + d); g.gain.linearRampToValueAtTime(.28, t0 + d + .02); g.gain.exponentialRampToValueAtTime(.001, t0 + d + .9);
+      o.start(t0 + d); o.stop(t0 + d + 1);
+    });
+  } catch(e){ console.warn('chime', e); }
+}
+// Хөтөч дууг зөвхөн хэрэглэгч хуудас дээр нэг ч удаа дарсны дараа тоглуулдаг — эхний дарахад бэлдэнэ
+document.addEventListener('pointerdown', () => { try{ rcAudio = rcAudio || new (window.AudioContext || window.webkitAudioContext)(); if(rcAudio.state === 'suspended') rcAudio.resume(); } catch{} }, { once:true, capture:true });
+const RC_TITLE = document.title;
+function rcTitleBadge(){ const n = RC.newCount || 0; document.title = n ? `(${n}) 🔔 Handover ирлээ — ${RC_TITLE}` : RC_TITLE; }
+document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible' && S.module === 'shift'){ RC.newCount = 0; rcTitleBadge(); } });
+function rcNotify(h){
+  RC.newCount = (RC.newCount || 0) + 1; rcTitleBadge(); rcChime();
+  toast(`🔔 Танд handover ирлээ — ${h.from_name}: ${h.subject}`);
+  try{
+    if('Notification' in window && Notification.permission === 'granted'){
+      const n = new Notification('Танд handover ирлээ', { body:`${h.from_name}: ${h.subject}`, tag:'rc-ho-' + h.id, icon:'logo-mark.png', renotify:true });
+      n.onclick = () => { window.focus(); n.close(); S.module = 'shift'; RC.view = 'home'; RC.deepHo = h.id; RC.newCount = 0; rcTitleBadge(); if(RC.loadedAt) rcRefresh(true).then(render); else render(); };
+    }
+  } catch(e){ console.warn('notify', e); }
+}
+async function rcWatchTick(){
+  if(DEMO || !sb || !RC.me || RC.watchBusy) return; RC.watchBusy = true;
+  try{
+    if(RC.seenId == null){ const r = await sb.from('rc_handovers').select('id').order('id', { ascending:false }).limit(1); if(!r.error) RC.seenId = r.data?.[0]?.id || 0; return; }
+    const r = await sb.from('rc_handovers').select('id,from_name,from_email,subject,to_kind,to_value,to_dept,sender_id,created_at').gt('id', RC.seenId).order('id').limit(30);
+    if(r.error || !r.data.length) return;
+    RC.seenId = r.data[r.data.length - 1].id;
+    const mine = r.data.filter(h => h.sender_id !== S.user?.id && rcIsRecipient(h));
+    for(const h of mine.slice(-3)) rcNotify(h);
+    if(mine.length && S.module === 'shift' && RC.loadedAt > 0) rcRefresh(true);
+  } catch(e){ console.warn('watch', e); }
+  finally{ RC.watchBusy = false; }
+}
+function rcWatchStart(){ if(RC.watchT || DEMO) return; rcWatchTick(); RC.watchT = setInterval(rcWatchTick, 30000); }
+function rcNotifState(){
+  const can = 'Notification' in window, p = can ? Notification.permission : 'denied', mute = rcMuted();
+  return { can, p, mute, label: mute ? 'Мэдэгдэл: унтраалттай' : p === 'granted' ? 'Мэдэгдэл, дуу: асаалттай' : 'Мэдэгдэл асаах' };
+}
+
 // Ажилтны албыг (rc_members.dept) сургалтын системийн алба (departments) руу тааруулна
 function rcDeptId(){
   const k = normKey(RC.me?.dept || ''); if(!k) return null;
@@ -444,7 +523,7 @@ function viewShift(){
       <button class="side-back" data-act="hub-home" title="Үндсэн нүүр хуудас руу буцах"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg><span class="lbl">Үндсэн нүүр</span></button>
       <div class="brand" data-act="hub-home" title="Үндсэн нүүр хуудас" style="cursor:pointer"><img class="brand-logo" src="logo-dark.png" alt="Premium"><img class="brand-mark-img" src="logo-mark.png" alt="Premium"><span class="brand-app">Ээлж солилтын мэдээлэл</span></div>
       <nav class="nav" aria-label="Цэс">${nav.map(([k, l, n]) => `<button data-act="rc-nav" data-v="${k === 'ho' ? (pend ? 'in' : 'new') : k}" ${cur === k ? 'aria-current="page"' : ''}>${RCI[k]}<span class="lbl">${l}</span>${n ? `<span class="badge"${k === 'board' ? ' style="background:#3d7be0"' : ''}>${n}</span>` : ''}</button>`).join('')}</nav>
-      <div class="side-foot">${DEMO ? '<span>Демо горим</span>' : `<span class="role ${S.admin ? 'adm' : 'view'}">${me ? esc([me.dept, me.roster ? 'Roster ' + me.roster : ''].filter(Boolean).join(' · ') || 'Хэрэглэгч') : 'Админ'}${RC_ROLE[me?.role] ? ' · ' + RC_ROLE[me.role] : ''}</span><span class="who-email">${esc(S.user?.email || '')}</span><button class="logout" data-act="pw-change" title="Нууц үг солих" aria-label="Нууц үг солих">${I.lock}<span class="lbl">Нууц үг солих</span></button><button class="logout" data-act="logout" title="Системээс гарах" aria-label="Системээс гарах">${I.out}<span class="lbl">Системээс гарах</span></button>`}</div>
+      <div class="side-foot">${DEMO ? '<span>Демо горим</span>' : `<span class="role ${S.admin ? 'adm' : 'view'}">${me ? esc([me.dept, me.roster ? 'Roster ' + me.roster : ''].filter(Boolean).join(' · ') || 'Хэрэглэгч') : 'Админ'}${RC_ROLE[me?.role] ? ' · ' + RC_ROLE[me.role] : ''}</span><span class="who-email">${esc(S.user?.email || '')}</span>${me ? (() => { const st = rcNotifState(); return `<button class="logout rc-bell ${st.mute ? 'off' : st.p === 'granted' ? 'on' : ''}" data-act="rc-notif" title="${st.label}" aria-label="${st.label}">${RCI.bell}<span class="lbl">${st.label}</span></button>`; })() : ''}<button class="logout" data-act="pw-change" title="Нууц үг солих" aria-label="Нууц үг солих">${I.lock}<span class="lbl">Нууц үг солих</span></button><button class="logout" data-act="logout" title="Системээс гарах" aria-label="Системээс гарах">${I.out}<span class="lbl">Системээс гарах</span></button>`}</div>
     </aside>
     <main class="main"><div class="wrap">${DEMO ? '<div class="demo-bar"><b>Демо горим.</b><span>Жишээ өгөгдөл. Өөрчлөлт хадгалагдахгүй.</span></div>' : ''}${RC_VIEWS[RC.view]()}</div></main>
   </div>`;
@@ -488,6 +567,7 @@ function rcHome(){
   return `<div class="rc-top"><div><h1>Сайн байна уу${first ? ', ' + first : ''}!</h1>
       <p>${me?.dept ? `<span class="rc-tag">${esc(me.dept)} алба</span>` : ''}${me?.roster ? `<span class="rc-tag">Roster ${esc(me.roster)}</span>` : ''}${RC_ROLE[me?.role] ? `<span class="rc-tag">${RC_ROLE[me.role]}</span>` : ''} ${fmtDate(todayStr())}, ${dayName} · Өөр ээлж, нэг баг.</p></div>
     ${me ? `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-w" data-act="rc-nav" data-v="new">${RCI.new} Handover илгээх</button>${RC.hasTasks ? `<button class="btn btn-o" data-act="rc-task-new">${RCI.task} Ажил даалгах</button>` : ''}</div>` : ''}</div>
+  ${(() => { const st = rcNotifState(); return !DEMO && st.can && st.p === 'default' && !st.mute ? `<div class="rc-alert rc-notif-ask">${RCI.bell}<span style="flex:1"><b>Handover ирэхэд дуугарч, дэлгэцэнд мэдэгдэх үү?</b> Сайт нээлттэй (өөр цонхонд ч) байх үед ажиллана.</span><button class="btn btn-sm btn-primary" data-act="rc-notif">Мэдэгдэл асаах</button></div>` : ''; })()}
   ${rcItemAlert()}
   <div class="rc-2">
     <section class="rc-box"><h2>${RCI.in} Надад ирсэн ажил <small>— хийгээд хаах хүсэлт илгээнэ</small></h2>
@@ -515,18 +595,23 @@ function rcTeamHtml(){
   if(team.length < 2) return '';
   const load = m => RC.hs.filter(h => rcSt(h) !== 'completed' && rcIsRecipient(h, m) && h.to_kind === 'person').length + RC.tasks.filter(t => rcTaskOpen(t) && t.to_kind === 'person' && rcLc(t.to_value) === m.email).length;
   const zones = new Map();
+  const isSup = m => /superintendent/i.test(rcProf(m).position || '');
   for(const m of team){ const k = rcLc(m.roster) || '-'; if(!zones.has(k)) zones.set(k, []); zones.get(k).push(m); }
+  for(const l of zones.values()) l.sort((a, b) => isSup(b) - isSup(a) || a.full_name.localeCompare(b.full_name));
   const rank = k => { const i = RC_ZONE_ORDER.indexOf(k); return i < 0 ? (k === '-' ? 99 : 50) : i; };
   const zk = [...zones.keys()].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
-  const card = m => { const pr = rcProf(m), l = load(m), self = m.email === me.email;
-    return `<div class="rc-pc rc-mp ${self ? 'me' : ''}" data-node="${esc(m.email)}"><div class="rc-pc-h"><span class="rc-mp-av">${avatar(pr, 'lg')}</span><span class="rc-pp-t"><b>${esc(m.full_name)}${self ? ' <em>(Та)</em>' : ''}</b><small>${esc(pr.position || ' ')}</small><span class="rc-load ${l ? 'has' : ''}">${l ? l + ' нээлттэй ажил' : 'Нээлттэй ажилгүй'}</span></span></div>
-      ${self ? '' : `<div class="rc-pc-a"><button class="btn btn-sm" data-act="rc-quick" data-k="ho" data-to="${esc(m.email)}">${RCI.ho} Handover</button>${RC.hasTasks ? `<button class="btn btn-sm" data-act="rc-quick" data-k="task" data-to="${esc(m.email)}">${RCI.task} Ажил</button>` : ''}</div>`}</div>`; };
+  const card = m => { const pr = rcProf(m), l = load(m), self = m.email === me.email, sup = isSup(m);
+    return `<div class="rc-pc rc-mp ${self ? 'me' : ''} ${sup ? 'sup' : ''}" data-node="${esc(m.email)}">
+      <span class="rc-mp-av">${avatar(pr, 'sm')}<i class="${l ? 'busy' : 'idle'}" title="${l ? l + ' нээлттэй ажил' : 'Нээлттэй ажилгүй'}"></i></span>
+      <span class="rc-mp-t"><b>${esc(m.full_name)}${self ? ' <em>· Та</em>' : ''}</b><small>${sup ? '<span class="rc-sup">SUPT</span>' : ''}${esc(pr.position || '—')}${l ? ` · <span class="ld">${l} нээлттэй</span>` : ''}</small></span>
+      ${self ? '' : `<span class="rc-mp-a"><button class="rc-ib" data-act="rc-quick" data-k="ho" data-to="${esc(m.email)}" title="Handover илгээх" aria-label="${esc(m.full_name)} руу handover илгээх">${RCI.ho}</button>${RC.hasTasks ? `<button class="rc-ib" data-act="rc-quick" data-k="task" data-to="${esc(m.email)}" title="Ажил даалгах" aria-label="${esc(m.full_name)}-д ажил даалгах">${RCI.task}</button>` : ''}</span>`}</div>`; };
   const flows = rcTeamFlows(team);
   return `<section class="rc-box"><h2>${RCI.members} Миний алба — ${esc(me.dept)} <small>${team.length} хүн · ${flows.length ? flows.length + ' нээлттэй handover замдаа' : 'картаас шууд илгээнэ'}</small></h2>
     <div class="rc-map" id="rc-map" style="--zones:${zk.length}"><svg class="rc-map-svg" aria-hidden="true"></svg>
-      <div class="rc-zones">${zk.map(k => `<div class="rc-zone" data-zone="${esc(k)}"><div class="rc-zone-h"><b>${k === '-' ? 'Ээлжгүй' : 'Roster ' + esc(zones.get(k)[0].roster)}</b><span>${zones.get(k).length} хүн</span></div><div class="rc-zone-b">${zones.get(k).map(card).join('')}</div></div>`).join('')}</div>
+      <div class="rc-map-top"><span>&gt; SHIFT_NET :: ${esc(String(me.dept || '').toUpperCase())}<i class="cur">_</i></span><span>${team.length} NODES · ${flows.length} LIVE${flows.length ? ' <b class="dot"></b>' : ''}</span></div>
+      <div class="rc-zones">${zk.map(k => `<div class="rc-zone" data-zone="${esc(k)}"><div class="rc-zone-h"><b>// ROSTER_${k === '-' ? 'NONE' : esc(String(zones.get(k)[0].roster).toUpperCase())}</b><span>${String(zones.get(k).length).padStart(2, '0')} node</span></div><div class="rc-zone-b">${zones.get(k).map(card).join('')}</div></div>`).join('')}</div>
     </div>
-    ${flows.length ? `<p class="rc-map-leg"><span class="env">✉</span> Захидал гүйж буй сум = хүлээн аваагүй / хаагдаагүй handover. Сум дээр дарвал нээгдэнэ.</p>` : ''}</section>`;
+    ${flows.length ? `<p class="rc-map-leg"><span style="color:#00e5ff">━ нээлттэй</span><span style="color:#ffd166">━ хаах хүсэлт</span><span style="color:#ff4d6d">━ хугацаа хэтэрсэн</span><span>✉ сум дээр дарвал handover нээгдэнэ</span></p>` : ''}</section>`;
 }
 // Нээлттэй handover: хүнээс хүнд, эсвэл хүнээс ээлж рүү (албан доторх)
 function rcTeamFlows(team){
@@ -553,14 +638,14 @@ function rcMapDraw(){
     let x1, y1, x2, y2, mx, my;
     if(Math.abs(A.cx - B.cx) < Math.max(40, (A.r - A.l) / 2)){            // нэг баганад: гадна тал руу нумарна
       const right = A.cx < W / 2; x1 = right ? A.r : A.l; x2 = right ? B.r : B.l; y1 = A.cy; y2 = f.to ? B.cy : B.b;
-      mx = (x1 + x2) / 2 + (right ? 1 : -1) * (46 + 18 * k); my = (y1 + y2) / 2;
+      mx = (x1 + x2) / 2 + (right ? 1 : -1) * (34 + 14 * k); my = (y1 + y2) / 2;
     } else {
       const toR = B.cx > A.cx; x1 = toR ? A.r : A.l; y1 = A.cy; x2 = f.to ? (toR ? B.l : B.r) : B.cx; y2 = f.to ? B.cy : B.b + 4;
       mx = (x1 + x2) / 2; my = (y1 + y2) / 2 + (k % 2 ? -1 : 1) * (18 + 16 * k);
     }
     const d = `M${x1.toFixed(1)} ${y1.toFixed(1)} Q${mx.toFixed(1)} ${my.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
-    const col = f.late ? '#ff8a80' : f.review ? '#ffd166' : '#ffffff', dur = (2.4 + Math.hypot(x2 - x1, y2 - y1) / 400).toFixed(1);
-    const env = `<g class="rc-env"><rect x="-13" y="-9" width="26" height="18" rx="3" fill="${col}" stroke="#0b3a6e" stroke-width="1.3"/><path d="M-12 -8L0 2L12 -8" fill="none" stroke="#0b3a6e" stroke-width="1.5"/></g>`;
+    const col = f.late ? '#ff4d6d' : f.review ? '#ffd166' : '#00e5ff', dur = (2.4 + Math.hypot(x2 - x1, y2 - y1) / 400).toFixed(1);
+    const env = `<g class="rc-env"><rect x="-11" y="-7.5" width="22" height="15" rx="2" fill="#03101c" stroke="${col}" stroke-width="1.6"/><path d="M-10 -6.5L0 1.5L10 -6.5" fill="none" stroke="${col}" stroke-width="1.5"/></g>`;
     out += `<g class="rc-flow" data-act="rc-open" data-id="${f.id}" role="button"><title>${esc(f.who)} → ${esc(f.tl)}: ${esc(f.subj)}${f.review ? ' (хаах хүсэлт)' : ''}${f.late ? ' — хугацаа хэтэрсэн' : ''}</title>
       <path d="${d}" class="rc-flow-hit"/><path d="${d}" class="rc-flow-p" stroke="${col}" marker-end="url(#rc-mh)"/>
       <circle cx="${x1.toFixed(1)}" cy="${y1.toFixed(1)}" r="4" fill="${col}"/>
@@ -1215,6 +1300,11 @@ const RC_ACT = {
   'rc-open': a => rcShow(Number(a.dataset.id)),
   'rc-task': a => rcShowTask(Number(a.dataset.id)),
   'rc-df': a => { const f = RC.df || (RC.df = { dept:'', st:'open', conf:false }); const k = a.dataset.k, v = a.dataset.v; if(k === 'conf') f.conf = !!v; else if(k === 'dept') f.dept = f.dept === v ? '' : v; else f[k] = v; render(); },
+  'rc-notif': async () => { const st = rcNotifState();
+    if(st.can && st.p === 'default'){ const r = await Notification.requestPermission(); try{ localStorage.removeItem('rc_mute'); } catch{} rcChime(); toast(r === 'granted' ? 'Мэдэгдэл асаалаа — handover ирэхэд дуугарч, дэлгэцэнд гарна' : 'Хөтөч мэдэгдэл зөвшөөрөөгүй — зөвхөн дуу, сайт дээрх мэдэгдэл ажиллана'); }
+    else if(st.mute){ try{ localStorage.removeItem('rc_mute'); } catch{} rcChime(); toast('Дуут мэдэгдэл асаалаа'); }
+    else { try{ localStorage.setItem('rc_mute', '1'); } catch{} toast('Дуут мэдэгдэл унтраалаа'); }
+    render(); },
   'rc-tf': a => { RC.tf[a.dataset.k] = a.dataset.v; render(); },
   'rc-barch': a => { RC.bArch = a.dataset.v === '1'; render(); },
   'rc-task-new': () => { if(!RC.me) return; openModal({ title:'Ажил даалгах', body:rcTaskForm() }); },
