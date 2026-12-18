@@ -100,6 +100,7 @@ $$;
 -- Хэрэглэгчид хэсгээс оруулах албан тушаал, зураг (сургалтын бүртгэлд байхгүй хүнд; зураг = жижиг data URL)
 alter table public.rc_members add column if not exists position text;
 alter table public.rc_members add column if not exists photo text;
+alter table public.rc_members add column if not exists all_depts boolean not null default false;  -- сургалтын бүх албыг зөвхөн харах
 alter table public.rc_members drop constraint if exists rc_members_photo_chk;
 alter table public.rc_members add constraint rc_members_photo_chk check (photo is null or (photo like 'data:image/%' and length(photo) < 300000)) not valid;
 alter table public.rc_members drop constraint if exists rc_members_role_check;
@@ -200,7 +201,7 @@ create or replace function public.rc_shift_only() returns boolean
 language plpgsql stable security definer set search_path = public as $$
 declare me text := public.rc_email(); r boolean;
 begin
-  if not exists (select 1 from public.rc_members m where m.email = me and m.active and not m.training_access and m.role <> 'supervisor') then return false; end if;
+  if not exists (select 1 from public.rc_members m where m.email = me and m.active and not m.training_access and m.role <> 'supervisor' and not m.all_depts) then return false; end if;
   if public.is_admin() then return false; end if;
   if to_regclass('public.app_viewers') is not null then
     execute 'select exists (select 1 from public.app_viewers where email = $1)' into r using me;
@@ -764,7 +765,7 @@ begin
   k := lower(regexp_replace(coalesce(m.dept, ''), '[\s.\-_/]+', '', 'g'));
   if k = '' then return -1; end if;
   if k = 'hse' then return null; end if;               -- HSE бүх албыг харна (засахгүй)
-  if m.role = 'supervisor' then return null; end if;   -- Хянагч бүх албыг харна (засахгүй)
+  if m.role = 'supervisor' or m.all_depts then return null; end if;   -- Хянагч, «бүх алба» эрхтэй хүн бүх албыг харна (засахгүй)
   select d.id into did from public.departments d where lower(regexp_replace(d.name, '[\s.\-_/]+', '', 'g')) = k order by d.id limit 1;
   if did is null then
     select d.id into did from public.departments d where lower(regexp_replace(d.name, '[\s.\-_/]+', '', 'g')) like k || '%' order by length(d.name), d.id limit 1;
@@ -917,3 +918,8 @@ where h.to_kind = 'person' and not h.confidential and public.rc_is_super(h.from_
 
 update public.rc_members set role = 'supervisor'
 where role <> 'supervisor' and (full_name ilike 'Munkhsukh Bat%' or full_name ilike 'Bayarbaatar Munkh%');
+
+-- Сургалтын бүх албыг зөвхөн харах эрх (Хэрэглэгчид → Засах дээрээс ч өгнө)
+update public.rc_members set all_depts = true
+where not all_depts and lower(regexp_replace(full_name, '[^A-Za-z]', '', 'g')) in
+  ('tergeljavkhlan', 'ulambayarbattsogt', 'tuguldurchinzorig', 'jargalbatgereljargal', 'munkherdenebatmunkh', 'tengisganbat');
