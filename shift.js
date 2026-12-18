@@ -202,6 +202,30 @@ RCI.depts = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke=
 .rc-n.hot{box-shadow:0 0 0 2px var(--fg-c) inset}
 .rc-n:hover{filter:brightness(.97)}
 .rc-todo{display:flex;flex-direction:column;gap:8px}
+.rc-map{position:relative;border-radius:16px;padding:18px 22px;overflow:hidden;color:#fff;
+  background:radial-gradient(ellipse at 20% 30%,rgba(255,255,255,.10) 0 18%,transparent 19%),radial-gradient(ellipse at 78% 70%,rgba(255,255,255,.08) 0 22%,transparent 23%),
+  repeating-linear-gradient(0deg,rgba(255,255,255,.06) 0 1px,transparent 1px 40px),repeating-linear-gradient(90deg,rgba(255,255,255,.06) 0 1px,transparent 1px 40px),
+  linear-gradient(135deg,#0b4f8a 0%,#1565b0 45%,#0d5a9c 100%)}
+.rc-map-svg{position:absolute;inset:0;pointer-events:none;z-index:2;overflow:visible}
+.rc-flow{pointer-events:auto;cursor:pointer}
+.rc-flow-hit{fill:none;stroke:transparent;stroke-width:16}
+.rc-flow-p{fill:none;stroke-width:2.2;stroke-dasharray:7 6;opacity:.85;animation:rcdash 1.2s linear infinite}
+.rc-flow:hover .rc-flow-p{stroke-width:3.4;opacity:1}
+.rc-env{filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
+@keyframes rcdash{to{stroke-dashoffset:-26}}
+@media (prefers-reduced-motion:reduce){.rc-flow-p{animation:none}}
+.rc-zones{position:relative;z-index:1;display:grid;grid-template-columns:repeat(var(--zones),minmax(0,1fr));gap:clamp(70px,12vw,170px)}
+.rc-zone{border:1.5px dashed rgba(255,255,255,.45);border-radius:14px;padding:10px;background:rgba(255,255,255,.06)}
+.rc-zone-h{display:flex;justify-content:space-between;align-items:baseline;margin:0 4px 10px;font-size:13px;color:rgba(255,255,255,.85)}
+.rc-zone-h b{font-size:15px;color:#fff;letter-spacing:.02em}
+.rc-zone-b{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.rc-map .rc-pc{background:rgba(255,255,255,.96);color:var(--fg);border-color:transparent;box-shadow:0 4px 14px rgba(5,30,60,.25)}
+.rc-map .rc-pc.me{outline:2px solid #ffd166}
+.rc-map .rc-pc em{font-style:normal;color:var(--muted);font-weight:500}
+.rc-map .rc-load.has{color:#c0262d;font-weight:600}
+.rc-map-leg{font-size:12px;color:var(--muted);margin:8px 2px 0}
+.rc-map-leg .env{display:inline-block;background:#1565b0;color:#fff;border-radius:4px;padding:0 4px;margin-right:4px}
+@media (max-width:760px){.rc-zones{grid-template-columns:1fr;gap:34px}.rc-map{padding:14px 34px}}
 .rc-team{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
 .rc-pc{border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px;background:var(--surface)}
 .rc-pc-h{display:flex;gap:10px;align-items:center;min-width:0}
@@ -481,17 +505,69 @@ function rcHome(){
   </div>`;
 }
 // Миний албаны хүмүүс — профайл, ачаалал, шууд илгээх
+// Миний алба: ээлжээр (C1 зүүн, C баруун) хуваасан цэнхэр "газрын зураг" — нээлттэй handover-ыг захидал гүйж буй сумаар харуулна
+const RC_ZONE_ORDER = ['c1', 'a', 'b', 'c'];
 function rcTeamHtml(){
   const me = RC.me; if(!me) return '';
   const d = rcLc(me.dept);
-  const team = RC.members.filter(m => m.active && m.email !== me.email && (d ? rcLc(m.dept) === d : false))
-    .sort((a, b) => rcLc(a.roster).localeCompare(rcLc(b.roster)) || a.full_name.localeCompare(b.full_name));
-  if(!team.length) return '';
+  const team = RC.members.filter(m => m.active && (d ? rcLc(m.dept) === d : m.email === me.email))
+    .sort((a, b) => a.full_name.localeCompare(b.full_name));
+  if(team.length < 2) return '';
   const load = m => RC.hs.filter(h => rcSt(h) !== 'completed' && rcIsRecipient(h, m) && h.to_kind === 'person').length + RC.tasks.filter(t => rcTaskOpen(t) && t.to_kind === 'person' && rcLc(t.to_value) === m.email).length;
-  return `<section class="rc-box"><h2>${RCI.members} Миний алба — ${esc(me.dept)} <small>${team.length} хүн · картаас шууд илгээнэ</small></h2>
-    <div class="rc-team">${team.map(m => { const pr = rcProf(m), l = load(m);
-      return `<div class="rc-pc"><div class="rc-pc-h">${avatar(pr, 'lg')}<span class="rc-pp-t"><b>${esc(m.full_name)}</b><small>${esc([pr.position, m.roster ? 'Roster ' + m.roster : ''].filter(Boolean).join(' · ') || ' ')}</small><span class="rc-load">${l ? l + ' нээлттэй ажил' : 'Нээлттэй ажилгүй'}</span></span></div>
-        <div class="rc-pc-a"><button class="btn btn-sm" data-act="rc-quick" data-k="ho" data-to="${esc(m.email)}">${RCI.ho} Handover</button>${RC.hasTasks ? `<button class="btn btn-sm" data-act="rc-quick" data-k="task" data-to="${esc(m.email)}">${RCI.task} Ажил</button>` : ''}</div></div>`; }).join('')}</div></section>`;
+  const zones = new Map();
+  for(const m of team){ const k = rcLc(m.roster) || '-'; if(!zones.has(k)) zones.set(k, []); zones.get(k).push(m); }
+  const rank = k => { const i = RC_ZONE_ORDER.indexOf(k); return i < 0 ? (k === '-' ? 99 : 50) : i; };
+  const zk = [...zones.keys()].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+  const card = m => { const pr = rcProf(m), l = load(m), self = m.email === me.email;
+    return `<div class="rc-pc rc-mp ${self ? 'me' : ''}" data-node="${esc(m.email)}"><div class="rc-pc-h"><span class="rc-mp-av">${avatar(pr, 'lg')}</span><span class="rc-pp-t"><b>${esc(m.full_name)}${self ? ' <em>(Та)</em>' : ''}</b><small>${esc(pr.position || ' ')}</small><span class="rc-load ${l ? 'has' : ''}">${l ? l + ' нээлттэй ажил' : 'Нээлттэй ажилгүй'}</span></span></div>
+      ${self ? '' : `<div class="rc-pc-a"><button class="btn btn-sm" data-act="rc-quick" data-k="ho" data-to="${esc(m.email)}">${RCI.ho} Handover</button>${RC.hasTasks ? `<button class="btn btn-sm" data-act="rc-quick" data-k="task" data-to="${esc(m.email)}">${RCI.task} Ажил</button>` : ''}</div>`}</div>`; };
+  const flows = rcTeamFlows(team);
+  return `<section class="rc-box"><h2>${RCI.members} Миний алба — ${esc(me.dept)} <small>${team.length} хүн · ${flows.length ? flows.length + ' нээлттэй handover замдаа' : 'картаас шууд илгээнэ'}</small></h2>
+    <div class="rc-map" id="rc-map" style="--zones:${zk.length}"><svg class="rc-map-svg" aria-hidden="true"></svg>
+      <div class="rc-zones">${zk.map(k => `<div class="rc-zone" data-zone="${esc(k)}"><div class="rc-zone-h"><b>${k === '-' ? 'Ээлжгүй' : 'Roster ' + esc(zones.get(k)[0].roster)}</b><span>${zones.get(k).length} хүн</span></div><div class="rc-zone-b">${zones.get(k).map(card).join('')}</div></div>`).join('')}</div>
+    </div>
+    ${flows.length ? `<p class="rc-map-leg"><span class="env">✉</span> Захидал гүйж буй сум = хүлээн аваагүй / хаагдаагүй handover. Сум дээр дарвал нээгдэнэ.</p>` : ''}</section>`;
+}
+// Нээлттэй handover: хүнээс хүнд, эсвэл хүнээс ээлж рүү (албан доторх)
+function rcTeamFlows(team){
+  const set = new Set(team.map(m => m.email)), d = rcLc(RC.me?.dept);
+  return RC.hs.filter(h => rcSt(h) !== 'completed' && set.has(rcLc(h.from_email)) && (
+      (h.to_kind === 'person' && set.has(rcLc(h.to_value)) && rcLc(h.to_value) !== rcLc(h.from_email))
+   || (h.to_kind === 'roster' && rcLc(h.to_dept || h.from_dept) === d)))
+    .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).slice(0, 14)
+    .map(h => ({ id:h.id, from:rcLc(h.from_email), to:h.to_kind === 'person' ? rcLc(h.to_value) : null, zone:h.to_kind === 'roster' ? rcLc(h.to_value) : null, review:rcIsReview(h), late:rcOverdue(h), subj:h.subject, who:h.from_name, tl:h.to_label || h.to_value }));
+}
+function rcMapDraw(){
+  const map = document.getElementById('rc-map'); if(!map) return;
+  const svg = map.querySelector('.rc-map-svg'), team = RC.members.filter(m => m.active && rcLc(m.dept) === rcLc(RC.me?.dept));
+  const flows = rcTeamFlows(team), R = map.getBoundingClientRect();
+  svg.setAttribute('viewBox', `0 0 ${R.width} ${R.height}`); svg.setAttribute('width', R.width); svg.setAttribute('height', R.height);
+  const box = el => { const r = el.getBoundingClientRect(); return { l:r.left - R.left, r:r.right - R.left, t:r.top - R.top, b:r.bottom - R.top, cx:r.left - R.left + r.width / 2, cy:r.top - R.top + r.height / 2 }; };
+  const node = em => map.querySelector(`[data-node="${CSS.escape(em)}"]`);
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches, W = R.width;
+  let out = `<defs><marker id="rc-mh" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs>`;
+  const seen = {};
+  flows.forEach((f, i) => {
+    const ae = node(f.from), be = f.to ? node(f.to) : map.querySelector(`[data-zone="${CSS.escape(f.zone)}"] .rc-zone-h`); if(!ae || !be) return;
+    const A = box(ae), B = box(be), key = [f.from, f.to || f.zone].sort().join('|'), k = seen[key] = (seen[key] || 0) + 1;
+    let x1, y1, x2, y2, mx, my;
+    if(Math.abs(A.cx - B.cx) < Math.max(40, (A.r - A.l) / 2)){            // нэг баганад: гадна тал руу нумарна
+      const right = A.cx < W / 2; x1 = right ? A.r : A.l; x2 = right ? B.r : B.l; y1 = A.cy; y2 = f.to ? B.cy : B.b;
+      mx = (x1 + x2) / 2 + (right ? 1 : -1) * (46 + 18 * k); my = (y1 + y2) / 2;
+    } else {
+      const toR = B.cx > A.cx; x1 = toR ? A.r : A.l; y1 = A.cy; x2 = f.to ? (toR ? B.l : B.r) : B.cx; y2 = f.to ? B.cy : B.b + 4;
+      mx = (x1 + x2) / 2; my = (y1 + y2) / 2 + (k % 2 ? -1 : 1) * (18 + 16 * k);
+    }
+    const d = `M${x1.toFixed(1)} ${y1.toFixed(1)} Q${mx.toFixed(1)} ${my.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+    const col = f.late ? '#ff8a80' : f.review ? '#ffd166' : '#ffffff', dur = (2.4 + Math.hypot(x2 - x1, y2 - y1) / 400).toFixed(1);
+    const env = `<g class="rc-env"><rect x="-13" y="-9" width="26" height="18" rx="3" fill="${col}" stroke="#0b3a6e" stroke-width="1.3"/><path d="M-12 -8L0 2L12 -8" fill="none" stroke="#0b3a6e" stroke-width="1.5"/></g>`;
+    out += `<g class="rc-flow" data-act="rc-open" data-id="${f.id}" role="button"><title>${esc(f.who)} → ${esc(f.tl)}: ${esc(f.subj)}${f.review ? ' (хаах хүсэлт)' : ''}${f.late ? ' — хугацаа хэтэрсэн' : ''}</title>
+      <path d="${d}" class="rc-flow-hit"/><path d="${d}" class="rc-flow-p" stroke="${col}" marker-end="url(#rc-mh)"/>
+      <circle cx="${x1.toFixed(1)}" cy="${y1.toFixed(1)}" r="4" fill="${col}"/>
+      ${still ? `<g transform="translate(${mx.toFixed(1)} ${my.toFixed(1)})">${env}</g>` : `<g>${env}<animateMotion dur="${dur}s" begin="${(i * .5).toFixed(2)}s" repeatCount="indefinite" path="${d}" keyPoints="0;1" keyTimes="0;1" calcMode="spline" keySplines=".45 0 .55 1"/></g>`}</g>`;
+  });
+  svg.innerHTML = out;
+  if(!map._ro && window.ResizeObserver){ let t; map._ro = new ResizeObserver(() => { clearTimeout(t); t = setTimeout(rcMapDraw, 80); }); map._ro.observe(map); }
 }
 // Сүүлийн үйл ажиллагаа: handover, баталгаа, ажил, төлөв, мэдээ
 function rcActivity(){
@@ -922,6 +998,7 @@ function rcDeepLink(){
 }
 function rcAfter(){
   if(S.module !== 'shift') return;
+  if(RC.view === 'home') requestAnimationFrame(rcMapDraw);
   if(RC.deepHo && RC.loadedAt){ const id = RC.deepHo; RC.deepHo = null; if(RC.hs.some(h => h.id === id)) setTimeout(() => ACT['rc-open']({ dataset:{ id:String(id) } }), 0); else toast('Энэ handover олдсонгүй эсвэл танд харагдахгүй байна', 'bad'); }
   if(RC.view === 'board' && RC.hasBoard){
     rcFillUrls('.main');
