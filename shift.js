@@ -38,6 +38,7 @@ const RCI = {
 };
 
 RCI.tasks = RCI.task;
+RCI.bell = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>';
 RCI.depts = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-5h6v5M9 10h.01M15 10h.01"/></svg>';
 
 /* ---------- CSS ---------- */
@@ -164,6 +165,10 @@ RCI.depts = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke=
 .rc-dhead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:4px 0 12px}
 .rc-dhead h2{font-size:18px;margin:0}
 .rc-dhead .btn svg{width:13px;height:13px;vertical-align:-2px}
+.rc-notif-ask{background:#e8f1fb;border:1px solid #b9d3f0;color:#123a63}
+.rc-notif-ask svg{flex:none}
+.rc-bell.on{color:#7ee2a8}.rc-bell.off{opacity:.6}
+.rc-bell:not(.on):not(.off){color:#ffd166}
 .rc-rp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .rc-rp-i{display:flex;flex-direction:column;align-items:center;gap:2px;border:1px solid var(--line);border-radius:12px;padding:10px 6px;cursor:pointer;background:var(--surface);position:relative}
 .rc-rp-i:hover{border-color:var(--faint)}
@@ -365,7 +370,60 @@ async function rcInit(){
   const r = await sb.from('rc_members').select('*').eq('email', rcEmail()).maybeSingle();
   if(r.error){ console.warn('rc_members:', r.error.message); RC.missing = true; RC.ready = true; return; }
   RC.ok = true; RC.me = r.data && r.data.active ? r.data : null; RC.ready = true;
+  if(RC.me) rcWatchStart();
 }
+// ---------- Шинэ handover ирэхэд: дуу (хонх), дэлгэцийн мэдэгдэл, табын гарчиг ----------
+// Сайт нээлттэй (аль ч хэсэгт) байх үед 30 секунд тутам шалгана. Сайт хаалттай үед имэйл очно.
+const rcMuted = () => { try{ return localStorage.getItem('rc_mute') === '1'; } catch{ return false; } };
+let rcAudio = null;
+function rcChime(){
+  if(rcMuted()) return;
+  try{
+    rcAudio = rcAudio || new (window.AudioContext || window.webkitAudioContext)();
+    if(rcAudio.state === 'suspended') rcAudio.resume();
+    const t0 = rcAudio.currentTime;
+    [[880, 0], [1318.5, .16], [1760, .32]].forEach(([f, d]) => {               // дин-дон-дин хонх
+      const o = rcAudio.createOscillator(), g = rcAudio.createGain();
+      o.type = 'sine'; o.frequency.value = f; o.connect(g); g.connect(rcAudio.destination);
+      g.gain.setValueAtTime(0, t0 + d); g.gain.linearRampToValueAtTime(.28, t0 + d + .02); g.gain.exponentialRampToValueAtTime(.001, t0 + d + .9);
+      o.start(t0 + d); o.stop(t0 + d + 1);
+    });
+  } catch(e){ console.warn('chime', e); }
+}
+// Хөтөч дууг зөвхөн хэрэглэгч хуудас дээр нэг ч удаа дарсны дараа тоглуулдаг — эхний дарахад бэлдэнэ
+document.addEventListener('pointerdown', () => { try{ rcAudio = rcAudio || new (window.AudioContext || window.webkitAudioContext)(); if(rcAudio.state === 'suspended') rcAudio.resume(); } catch{} }, { once:true, capture:true });
+const RC_TITLE = document.title;
+function rcTitleBadge(){ const n = RC.newCount || 0; document.title = n ? `(${n}) 🔔 Handover ирлээ — ${RC_TITLE}` : RC_TITLE; }
+document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible' && S.module === 'shift'){ RC.newCount = 0; rcTitleBadge(); } });
+function rcNotify(h){
+  RC.newCount = (RC.newCount || 0) + 1; rcTitleBadge(); rcChime();
+  toast(`🔔 Танд handover ирлээ — ${h.from_name}: ${h.subject}`);
+  try{
+    if('Notification' in window && Notification.permission === 'granted'){
+      const n = new Notification('Танд handover ирлээ', { body:`${h.from_name}: ${h.subject}`, tag:'rc-ho-' + h.id, icon:'logo-mark.png', renotify:true });
+      n.onclick = () => { window.focus(); n.close(); S.module = 'shift'; RC.view = 'home'; RC.deepHo = h.id; RC.newCount = 0; rcTitleBadge(); if(RC.loadedAt) rcRefresh(true).then(render); else render(); };
+    }
+  } catch(e){ console.warn('notify', e); }
+}
+async function rcWatchTick(){
+  if(DEMO || !sb || !RC.me || RC.watchBusy) return; RC.watchBusy = true;
+  try{
+    if(RC.seenId == null){ const r = await sb.from('rc_handovers').select('id').order('id', { ascending:false }).limit(1); if(!r.error) RC.seenId = r.data?.[0]?.id || 0; return; }
+    const r = await sb.from('rc_handovers').select('id,from_name,from_email,subject,to_kind,to_value,to_dept,sender_id,created_at').gt('id', RC.seenId).order('id').limit(30);
+    if(r.error || !r.data.length) return;
+    RC.seenId = r.data[r.data.length - 1].id;
+    const mine = r.data.filter(h => h.sender_id !== S.user?.id && rcIsRecipient(h));
+    for(const h of mine.slice(-3)) rcNotify(h);
+    if(mine.length && S.module === 'shift' && RC.loadedAt > 0) rcRefresh(true);
+  } catch(e){ console.warn('watch', e); }
+  finally{ RC.watchBusy = false; }
+}
+function rcWatchStart(){ if(RC.watchT || DEMO) return; rcWatchTick(); RC.watchT = setInterval(rcWatchTick, 30000); }
+function rcNotifState(){
+  const can = 'Notification' in window, p = can ? Notification.permission : 'denied', mute = rcMuted();
+  return { can, p, mute, label: mute ? 'Мэдэгдэл: унтраалттай' : p === 'granted' ? 'Мэдэгдэл, дуу: асаалттай' : 'Мэдэгдэл асаах' };
+}
+
 // Ажилтны албыг (rc_members.dept) сургалтын системийн алба (departments) руу тааруулна
 function rcDeptId(){
   const k = normKey(RC.me?.dept || ''); if(!k) return null;
@@ -444,7 +502,7 @@ function viewShift(){
       <button class="side-back" data-act="hub-home" title="Үндсэн нүүр хуудас руу буцах"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg><span class="lbl">Үндсэн нүүр</span></button>
       <div class="brand" data-act="hub-home" title="Үндсэн нүүр хуудас" style="cursor:pointer"><img class="brand-logo" src="logo-dark.png" alt="Premium"><img class="brand-mark-img" src="logo-mark.png" alt="Premium"><span class="brand-app">Ээлж солилтын мэдээлэл</span></div>
       <nav class="nav" aria-label="Цэс">${nav.map(([k, l, n]) => `<button data-act="rc-nav" data-v="${k === 'ho' ? (pend ? 'in' : 'new') : k}" ${cur === k ? 'aria-current="page"' : ''}>${RCI[k]}<span class="lbl">${l}</span>${n ? `<span class="badge"${k === 'board' ? ' style="background:#3d7be0"' : ''}>${n}</span>` : ''}</button>`).join('')}</nav>
-      <div class="side-foot">${DEMO ? '<span>Демо горим</span>' : `<span class="role ${S.admin ? 'adm' : 'view'}">${me ? esc([me.dept, me.roster ? 'Roster ' + me.roster : ''].filter(Boolean).join(' · ') || 'Хэрэглэгч') : 'Админ'}${RC_ROLE[me?.role] ? ' · ' + RC_ROLE[me.role] : ''}</span><span class="who-email">${esc(S.user?.email || '')}</span><button class="logout" data-act="pw-change" title="Нууц үг солих" aria-label="Нууц үг солих">${I.lock}<span class="lbl">Нууц үг солих</span></button><button class="logout" data-act="logout" title="Системээс гарах" aria-label="Системээс гарах">${I.out}<span class="lbl">Системээс гарах</span></button>`}</div>
+      <div class="side-foot">${DEMO ? '<span>Демо горим</span>' : `<span class="role ${S.admin ? 'adm' : 'view'}">${me ? esc([me.dept, me.roster ? 'Roster ' + me.roster : ''].filter(Boolean).join(' · ') || 'Хэрэглэгч') : 'Админ'}${RC_ROLE[me?.role] ? ' · ' + RC_ROLE[me.role] : ''}</span><span class="who-email">${esc(S.user?.email || '')}</span>${me ? (() => { const st = rcNotifState(); return `<button class="logout rc-bell ${st.mute ? 'off' : st.p === 'granted' ? 'on' : ''}" data-act="rc-notif" title="${st.label}" aria-label="${st.label}">${RCI.bell}<span class="lbl">${st.label}</span></button>`; })() : ''}<button class="logout" data-act="pw-change" title="Нууц үг солих" aria-label="Нууц үг солих">${I.lock}<span class="lbl">Нууц үг солих</span></button><button class="logout" data-act="logout" title="Системээс гарах" aria-label="Системээс гарах">${I.out}<span class="lbl">Системээс гарах</span></button>`}</div>
     </aside>
     <main class="main"><div class="wrap">${DEMO ? '<div class="demo-bar"><b>Демо горим.</b><span>Жишээ өгөгдөл. Өөрчлөлт хадгалагдахгүй.</span></div>' : ''}${RC_VIEWS[RC.view]()}</div></main>
   </div>`;
@@ -488,6 +546,7 @@ function rcHome(){
   return `<div class="rc-top"><div><h1>Сайн байна уу${first ? ', ' + first : ''}!</h1>
       <p>${me?.dept ? `<span class="rc-tag">${esc(me.dept)} алба</span>` : ''}${me?.roster ? `<span class="rc-tag">Roster ${esc(me.roster)}</span>` : ''}${RC_ROLE[me?.role] ? `<span class="rc-tag">${RC_ROLE[me.role]}</span>` : ''} ${fmtDate(todayStr())}, ${dayName} · Өөр ээлж, нэг баг.</p></div>
     ${me ? `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-w" data-act="rc-nav" data-v="new">${RCI.new} Handover илгээх</button>${RC.hasTasks ? `<button class="btn btn-o" data-act="rc-task-new">${RCI.task} Ажил даалгах</button>` : ''}</div>` : ''}</div>
+  ${(() => { const st = rcNotifState(); return !DEMO && st.can && st.p === 'default' && !st.mute ? `<div class="rc-alert rc-notif-ask">${RCI.bell}<span style="flex:1"><b>Handover ирэхэд дуугарч, дэлгэцэнд мэдэгдэх үү?</b> Сайт нээлттэй (өөр цонхонд ч) байх үед ажиллана.</span><button class="btn btn-sm btn-primary" data-act="rc-notif">Мэдэгдэл асаах</button></div>` : ''; })()}
   ${rcItemAlert()}
   <div class="rc-2">
     <section class="rc-box"><h2>${RCI.in} Надад ирсэн ажил <small>— хийгээд хаах хүсэлт илгээнэ</small></h2>
@@ -1215,6 +1274,11 @@ const RC_ACT = {
   'rc-open': a => rcShow(Number(a.dataset.id)),
   'rc-task': a => rcShowTask(Number(a.dataset.id)),
   'rc-df': a => { const f = RC.df || (RC.df = { dept:'', st:'open', conf:false }); const k = a.dataset.k, v = a.dataset.v; if(k === 'conf') f.conf = !!v; else if(k === 'dept') f.dept = f.dept === v ? '' : v; else f[k] = v; render(); },
+  'rc-notif': async () => { const st = rcNotifState();
+    if(st.can && st.p === 'default'){ const r = await Notification.requestPermission(); try{ localStorage.removeItem('rc_mute'); } catch{} rcChime(); toast(r === 'granted' ? 'Мэдэгдэл асаалаа — handover ирэхэд дуугарч, дэлгэцэнд гарна' : 'Хөтөч мэдэгдэл зөвшөөрөөгүй — зөвхөн дуу, сайт дээрх мэдэгдэл ажиллана'); }
+    else if(st.mute){ try{ localStorage.removeItem('rc_mute'); } catch{} rcChime(); toast('Дуут мэдэгдэл асаалаа'); }
+    else { try{ localStorage.setItem('rc_mute', '1'); } catch{} toast('Дуут мэдэгдэл унтраалаа'); }
+    render(); },
   'rc-tf': a => { RC.tf[a.dataset.k] = a.dataset.v; render(); },
   'rc-barch': a => { RC.bArch = a.dataset.v === '1'; render(); },
   'rc-task-new': () => { if(!RC.me) return; openModal({ title:'Ажил даалгах', body:rcTaskForm() }); },
