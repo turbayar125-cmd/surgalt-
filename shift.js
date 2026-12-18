@@ -38,6 +38,7 @@ const RCI = {
 };
 
 RCI.tasks = RCI.task;
+RCI.depts = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-5h6v5M9 10h.01M15 10h.01"/></svg>';
 
 /* ---------- CSS ---------- */
 (function rcStyle(){
@@ -148,6 +149,21 @@ RCI.tasks = RCI.task;
 .rc-conf svg{width:12px;height:12px}
 .rc-conf-box{background:#eef0f4;border:1px solid #c9ced8}
 .rc-conf-box svg{width:15px;height:15px;vertical-align:-2px}
+.rc-dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-bottom:18px}
+.rc-dcard{display:flex;flex-direction:column;gap:4px;text-align:left;border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--surface);cursor:pointer;font:inherit;color:inherit}
+.rc-dcard:hover{border-color:var(--faint)}
+.rc-dcard.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft);background:var(--accent-soft)}
+.rc-dcard .n{font-weight:700;font-size:16px}
+.rc-dcard .p{color:var(--muted);font-size:12px}
+.rc-dcard .s{font-size:11px;color:var(--muted);display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:4px}
+.rc-dcard .s>span{display:flex;flex-direction:column;background:var(--bg);border-radius:8px;padding:4px 6px}
+.rc-dcard .s b{font-size:17px;line-height:1.2}
+.rc-dcard .s .o{color:#c0262d}.rc-dcard .s .r{color:#b26a00}.rc-dcard .s .d{color:#1f8a4c}
+.rc-dcard .x{font-size:12px;display:flex;gap:4px 10px;align-items:center;flex-wrap:wrap;color:var(--fg);margin-top:2px}
+.rc-dcard .x svg{width:12px;height:12px;vertical-align:-1px}.rc-dcard .x em{font-style:normal;color:#c0262d;font-weight:600}
+.rc-dhead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:4px 0 12px}
+.rc-dhead h2{font-size:18px;margin:0}
+.rc-dhead .btn svg{width:13px;height:13px;vertical-align:-2px}
 .rc-rp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .rc-rp-i{display:flex;flex-direction:column;align-items:center;gap:2px;border:1px solid var(--line);border-radius:12px;padding:10px 6px;cursor:pointer;background:var(--surface);position:relative}
 .rc-rp-i:hover{border-color:var(--faint)}
@@ -397,7 +413,7 @@ function viewShift(){
   if(!RC.me && ['home','new','in','out'].includes(RC.view)) RC.view = 'hist';
   const pend = rcPending().length + RC.hs.filter(h => rcIsMine(h) && rcIsReview(h)).length, myOpen = rcMyTasks().length + RC.tasks.filter(t => rcTaskMine(t) && t.status === 'review').length, unread = rcUnreadPosts().length;
   const cur = ['new','in','out'].includes(RC.view) ? 'ho' : RC.view;
-  const nav = [...(RC.me ? [['home','Нүүр'],['ho','Handover', pend]] : []), ['tasks','Task Assignment', myOpen], ...(RC.items.length || !RC.noItems ? [['items','Үргэлжлүүлэх ажил', rcItemStats('me').todo]] : []), ...(RC.hasBoard ? [['board','Information Board', unread]] : []), ['hist','History'], ...(S.admin ? [['members','Хэрэглэгчид']] : [])];
+  const nav = [...(RC.me ? [['home','Нүүр'],['ho','Handover', pend]] : []), ...(rcOverseer() ? [['depts','Алба']] : []), ['tasks','Task Assignment', myOpen], ...(RC.items.length || !RC.noItems ? [['items','Үргэлжлүүлэх ажил', rcItemStats('me').todo]] : []), ...(RC.hasBoard ? [['board','Information Board', unread]] : []), ['hist','History'], ...(S.admin ? [['members','Хэрэглэгчид']] : [])];
   const me = RC.me;
   return `<div class="shell rc">
     <aside class="side">
@@ -1073,13 +1089,53 @@ function rcItemAlert(){
   if(by.late) parts.push(`Таны хүлээлгэн өгсөн <b>${by.late}</b> ажил хугацаа хэтэрсэн.`);
   return `<div class="rc-alert ${me.late || by.late ? 'bad' : 'warn'}" role="status">${RCD.info}<span>${parts.join(' ')}</span><button class="btn btn-sm" data-act="rc-ivgo" data-scope="${me.todo ? 'me' : 'by'}" data-st="${me.late || by.late ? 'late' : 'todo'}">Харах</button></div>`;
 }
-const RC_VIEWS = { home:rcHome, items:rcItemsView, new:rcNew, in:rcIn, out:rcOut, tasks:rcTasks, board:rcBoard, hist:rcHist, members:rcMembers };
+// ---------- Алба (хянагч): алба сонгоод тухайн албаны бүх handover-ыг, нууцлалтайг ч харна ----------
+const rcOverseer = () => S.admin || RC.me?.role === 'supervisor';
+function rcHoDepts(h){
+  const out = new Set(); const add = d => { d = String(d || '').trim(); if(d) out.add(d); };
+  add(h.from_dept);
+  if(h.to_kind === 'dept') add(h.to_value);
+  if(h.to_kind === 'roster') add(h.to_dept || h.from_dept);
+  if(h.to_kind === 'person') add(RC.members.find(m => rcLc(m.email) === rcLc(h.to_value))?.dept);
+  return [...out].map(rcLc);
+}
+function rcDepts(){
+  if(!rcOverseer()) { RC.view = 'home'; return rcHome(); }
+  const f = RC.df || (RC.df = { dept:'', st:'open', conf:false });
+  const names = new Map();
+  for(const d of [...RC.members.filter(m => m.active).map(m => m.dept), ...RC.hs.map(h => h.from_dept)]) if(d && String(d).trim()) names.set(rcLc(d), names.get(rcLc(d)) || String(d).trim());
+  const ds = [...names].sort((a, b) => a[1].localeCompare(b[1]));
+  const of = k => RC.hs.filter(h => rcHoDepts(h).includes(k));
+  const stat = l => ({ open:l.filter(h => rcSt(h) === 'open').length, review:l.filter(rcIsReview).length, done:l.filter(h => rcSt(h) === 'completed').length, conf:l.filter(h => h.confidential).length, late:l.filter(rcOverdue).length });
+  if(f.dept && !names.has(f.dept)) f.dept = '';
+  const cards = ds.map(([k, n]) => { const l = of(k), c = stat(l), ppl = RC.members.filter(m => m.active && rcLc(m.dept) === k).length;
+    return `<button class="rc-dcard ${f.dept === k ? 'on' : ''}" data-act="rc-df" data-k="dept" data-v="${esc(k)}" aria-pressed="${f.dept === k}">
+      <span class="n">${esc(n)}</span><span class="p">${ppl} хүн · ${l.length} handover</span>
+      <span class="s"><span><b class="o">${c.open}</b>Open</span><span><b class="r">${c.review}</b>Хүсэлт</span><span><b class="d">${c.done}</b>Хаагдсан</span></span>
+      ${c.conf || c.late ? `<span class="x">${c.conf ? `${I.lock} ${c.conf} нууц` : ''}${c.late ? `<em>${c.late} хугацаа хэтэрсэн</em>` : ''}</span>` : ''}</button>`; }).join('');
+  let body = '<div class="panel empty">Дээрээс алба сонгоно уу.</div>';
+  if(f.dept){
+    const all = of(f.dept), c = stat(all);
+    let l = all.filter(h => f.st === 'all' ? true : f.st === 'open' ? rcSt(h) === 'open' : f.st === 'review' ? rcIsReview(h) : rcSt(h) === 'completed');
+    if(f.conf) l = l.filter(h => h.confidential);
+    l.sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+    const col = { open:'bad', review:'warn', done:'ok' }, tab = (v, t) => `<button class="btn btn-sm ${f.st === v ? 'btn-primary' : ''}" data-act="rc-df" data-k="st" data-v="${v}"${f.st === v && col[v] ? ` style="background:var(--${col[v]});border-color:var(--${col[v]})"` : ''}>${t}</button>`;
+    body = `<div class="rc-dhead"><h2>${esc(names.get(f.dept))} алба</h2>
+      <span class="rc-tabs">${tab('open', `Open (${c.open})`)}${tab('review', `Хаах хүсэлт (${c.review})`)}${tab('done', `Completed (${c.done})`)}${tab('all', `Бүгд (${all.length})`)}
+      <button class="btn btn-sm ${f.conf ? 'btn-primary' : ''}" data-act="rc-df" data-k="conf" data-v="${f.conf ? '' : '1'}" aria-pressed="${f.conf}">${I.lock} Зөвхөн нууцлалтай (${c.conf})</button></span></div>
+      ${rcListHtml(l, 'Энэ шүүлтүүрээр handover алга.')}`;
+  }
+  return `${rcHead('Алба', 'Алба сонгоод тухайн албаны бүх handover-ыг харна — Superintendent хоорондын нууцлалтай handover ч орно.')}
+    <div class="rc-dgrid">${cards || '<div class="panel empty">Алба бүртгэгдээгүй байна.</div>'}</div>${body}`;
+}
+const RC_VIEWS = { home:rcHome, depts:rcDepts, items:rcItemsView, new:rcNew, in:rcIn, out:rcOut, tasks:rcTasks, board:rcBoard, hist:rcHist, members:rcMembers };
 const RC_ACT = {
   'rc-pp-chg': a => { const w = a.closest('.rc-ppw'); if(!w) return; w.classList.remove('picked'); const q = w.querySelector('[data-rcpp]'); (q || w.querySelector('input:checked'))?.focus(); },
   'rc-nav': async a => { const v = a.dataset.v; if(a.dataset.f){ if(v === 'in') RC.inF = a.dataset.f; if(v === 'out') RC.outF = a.dataset.f; } if(RC.view === 'new' && v !== 'new' && RC.files.length && !await askConfirm('Сонгосон файлууд хадгалагдахгүй. Энэ хуудаснаас гарах уу?', 'Гарах')) return; if(!(v === 'new' && RC.view === 'new')){ RC.files = []; RC.newIt = {}; } RC.view = v; render(); window.scrollTo(0, 0); },
   'rc-refresh': async a => { a.disabled = true; await rcRefresh(); toast('Шинэчлэгдлээ'); },
   'rc-open': a => rcShow(Number(a.dataset.id)),
   'rc-task': a => rcShowTask(Number(a.dataset.id)),
+  'rc-df': a => { const f = RC.df || (RC.df = { dept:'', st:'open', conf:false }); const k = a.dataset.k, v = a.dataset.v; if(k === 'conf') f.conf = !!v; else if(k === 'dept') f.dept = f.dept === v ? '' : v; else f[k] = v; render(); },
   'rc-tf': a => { RC.tf[a.dataset.k] = a.dataset.v; render(); },
   'rc-barch': a => { RC.bArch = a.dataset.v === '1'; render(); },
   'rc-task-new': () => { if(!RC.me) return; openModal({ title:'Ажил даалгах', body:rcTaskForm() }); },
