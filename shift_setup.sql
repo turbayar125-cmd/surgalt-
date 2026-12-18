@@ -732,8 +732,14 @@ $$;
 revoke all on function public.rc_can_delete_ho(bigint) from public, anon;
 grant execute on function public.rc_can_delete_ho(bigint) to authenticated;
 drop policy if exists "rc_files_delete" on storage.objects;
+create or replace function public.rc_can_delete_post(pid bigint) returns boolean
+language sql stable security definer set search_path = public as $$
+  select pid is not null and (public.is_admin() or exists (select 1 from public.rc_posts p where p.id = pid and p.author_id = auth.uid()));
+$$;
+revoke all on function public.rc_can_delete_post(bigint) from public, anon;
+grant execute on function public.rc_can_delete_post(bigint) to authenticated;
 create policy "rc_files_delete" on storage.objects for delete to authenticated
-  using (bucket_id = 'shift-files' and (public.rc_can_delete_ho(public.rc_path_hid(name))
+  using (bucket_id = 'shift-files' and (public.rc_can_delete_ho(public.rc_path_hid(name)) or public.rc_can_delete_post(public.rc_post_path_id(name))
          or public.rc_can_delete_ho(public.rc_log_hid(public.rc_log_path_id(name)))
          or public.rc_can_delete_ho(public.rc_item_hid(public.rc_item_path_id(name)))));
 -- update policy байхгүй: байршуулсан файлыг дарж бичих боломжгүй.
@@ -973,3 +979,15 @@ begin
 end $$;
 revoke all on function public.rc_delete_handover(bigint) from public, anon;
 grant execute on function public.rc_delete_handover(bigint) to authenticated;
+
+-- Мэдээ устгах: нийтэлсэн хүн өөрийнхөө, админ бүгдийг (файлтай нь)
+create or replace function public.rc_delete_post(pid bigint) returns text
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.rc_can_delete_post(pid) then raise exception 'Энэ мэдээг устгах эрхгүй байна (зөвхөн нийтэлсэн хүн эсвэл админ)'; end if;
+  delete from public.rc_post_files where post_id = pid;
+  delete from public.rc_posts where id = pid;
+  return 'deleted';
+end $$;
+revoke all on function public.rc_delete_post(bigint) from public, anon;
+grant execute on function public.rc_delete_post(bigint) to authenticated;

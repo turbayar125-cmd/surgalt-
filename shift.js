@@ -1068,7 +1068,7 @@ function rcPostCard(p, seen){
   const files = rcPfilesOf(p.id), isNew = p.created_at > seen && rcLc(p.author_email) !== rcEmail(), mine = rcLc(p.author_email) === rcEmail();
   return `<article class="panel panel-body rc-post ${p.pinned ? 'pinned' : ''}">
     <div class="news-meta" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${p.pinned ? '<span class="chip chip-warn">Тогтоосон</span>' : ''}<span class="chip chip-acc">${esc(p.aud_label || 'Бүх хэрэглэгч')}</span>${isNew ? '<span class="chip chip-bad">Шинэ</span>' : ''}${p.archived ? '<span class="chip chip-none">Архив</span>' : ''}<span class="muted" style="font-size:13px">${rcWho(p.author_name, p.author_dept, p.author_roster)} · ${rcTime(p.created_at)}</span>
-      ${mine || rcIsLead() ? `<span style="margin-left:auto;display:flex;gap:6px">${rcIsLead() ? `<button class="btn btn-sm" data-act="rc-pflag" data-id="${p.id}" data-f="pinned">${p.pinned ? 'Тогтоохоо болих' : 'Тогтоох'}</button>` : ''}<button class="btn btn-sm" data-act="rc-pflag" data-id="${p.id}" data-f="archived">${p.archived ? 'Сэргээх' : 'Архивлах'}</button></span>` : ''}</div>
+      ${mine || rcIsLead() ? `<span style="margin-left:auto;display:flex;gap:6px">${rcIsLead() ? `<button class="btn btn-sm" data-act="rc-pflag" data-id="${p.id}" data-f="pinned">${p.pinned ? 'Тогтоохоо болих' : 'Тогтоох'}</button>` : ''}<button class="btn btn-sm" data-act="rc-pflag" data-id="${p.id}" data-f="archived">${p.archived ? 'Сэргээх' : 'Архивлах'}</button>${mine || S.admin ? `<button class="btn btn-sm rc-del" data-act="rc-pdel" data-id="${p.id}" title="Мэдээг бүрмөсөн устгах">🗑 Устгах</button>` : ''}</span>` : ''}</div>
     <h2 style="font-size:17px">${esc(p.title)}</h2>
     ${p.body ? `<div class="bd">${linkify(p.body)}</div>` : ''}
     ${files.length ? rcAttGrid(files) : ''}
@@ -1346,6 +1346,16 @@ const RC_ACT = {
     else { try{ localStorage.setItem('rc_mute', '1'); } catch{} toast('Дуут мэдэгдэл унтраалаа'); }
     render(); },
   'rc-mph-clear': a => { const f = a.closest('form'); f.photo.value = ''; $('#rm-ph-prev').innerHTML = avatar({ id:1, full_name:f.full_name.value || '?' }, 'lg'); a.remove(); },
+  'rc-pdel': async a => { const id = Number(a.dataset.id), p = RC.posts.find(x => x.id === id); if(!p) return;
+    if(!await askConfirm(`«${p.title || 'Мэдээ'}» мэдээг файлтай нь бүрмөсөн устгах уу? Буцаах боломжгүй.`, 'Устгах')) return;
+    const ok = await run(async () => {
+      if(!DEMO){
+        const paths = RC.pfiles.filter(x => x.post_id === id).map(x => x.path).filter(Boolean);
+        if(paths.length){ const r = await sb.storage.from('shift-files').remove(paths); if(r.error) console.warn('files', r.error.message); }
+        const { error } = await sb.rpc('rc_delete_post', { pid:id }); if(error) throw error;
+      }
+      RC.pfiles = RC.pfiles.filter(x => x.post_id !== id); RC.posts = RC.posts.filter(x => x.id !== id); return true; }, 'Мэдээ устгагдлаа');
+    if(ok){ closeModal(); render(); } },
   'rc-hdel': async a => { const id = Number(a.dataset.id), h = RC.hs.find(x => x.id === id); if(!h) return;
     if(!(rcIsMine(h) || S.admin)) return toast('Зөвхөн илгээгч эсвэл админ устгана', 'bad');
     if(!await askConfirm(`«${h.subject}» handover-ыг мөр, хавсралт, явцтай нь бүрмөсөн устгах уу? Буцаах боломжгүй.`, 'Устгах')) return;
