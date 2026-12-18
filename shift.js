@@ -207,30 +207,51 @@ RCI.depts = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke=
 .rc-n.hot{box-shadow:0 0 0 2px var(--fg-c) inset}
 .rc-n:hover{filter:brightness(.97)}
 .rc-todo{display:flex;flex-direction:column;gap:8px}
-.rc-map{position:relative;border-radius:16px;padding:18px 22px;overflow:hidden;color:#fff;
-  background:radial-gradient(ellipse at 20% 30%,rgba(255,255,255,.10) 0 18%,transparent 19%),radial-gradient(ellipse at 78% 70%,rgba(255,255,255,.08) 0 22%,transparent 23%),
-  repeating-linear-gradient(0deg,rgba(255,255,255,.06) 0 1px,transparent 1px 40px),repeating-linear-gradient(90deg,rgba(255,255,255,.06) 0 1px,transparent 1px 40px),
-  linear-gradient(135deg,#0b4f8a 0%,#1565b0 45%,#0d5a9c 100%)}
+.rc-map{position:relative;border-radius:14px;padding:12px 16px 14px;overflow:hidden;color:#cfeee6;font-family:ui-monospace,'JetBrains Mono','Cascadia Code',Consolas,monospace;
+  background:radial-gradient(ellipse at 50% 0%,rgba(0,229,255,.16),transparent 60%),radial-gradient(ellipse at 100% 100%,rgba(57,255,20,.07),transparent 50%),
+  repeating-linear-gradient(0deg,rgba(0,255,170,.06) 0 1px,transparent 1px 24px),repeating-linear-gradient(90deg,rgba(0,255,170,.06) 0 1px,transparent 1px 24px),#040a12;
+  border:1px solid rgba(0,229,255,.28);box-shadow:inset 0 0 40px rgba(0,229,255,.08),0 6px 22px rgba(0,10,20,.35)}
+.rc-map::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:3;background:repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 1px,transparent 1px 3px)}
+.rc-map::before{content:"";position:absolute;left:0;right:0;top:-30%;height:30%;pointer-events:none;z-index:3;background:linear-gradient(180deg,transparent,rgba(0,229,255,.07),transparent);animation:rcscan 6s linear infinite}
+@keyframes rcscan{to{top:100%}}
+.rc-map-top{position:relative;z-index:1;display:flex;flex-wrap:wrap;gap:2px 12px;justify-content:space-between;font-size:11.5px;letter-spacing:.08em;color:#5ff2c9;margin:0 2px 10px;text-shadow:0 0 6px rgba(0,255,170,.45)}
+.rc-map-top .cur{font-style:normal;animation:rcblink 1s steps(1) infinite}
+.rc-map-top .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#39ff14;box-shadow:0 0 8px #39ff14;margin-left:4px;animation:rcblink 1.4s steps(1) infinite}
+@keyframes rcblink{50%{opacity:0}}
 .rc-map-svg{position:absolute;inset:0;pointer-events:none;z-index:2;overflow:visible}
 .rc-flow{pointer-events:auto;cursor:pointer}
-.rc-flow-hit{fill:none;stroke:transparent;stroke-width:16}
-.rc-flow-p{fill:none;stroke-width:2.2;stroke-dasharray:7 6;opacity:.85;animation:rcdash 1.2s linear infinite}
-.rc-flow:hover .rc-flow-p{stroke-width:3.4;opacity:1}
-.rc-env{filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
-@keyframes rcdash{to{stroke-dashoffset:-26}}
-@media (prefers-reduced-motion:reduce){.rc-flow-p{animation:none}}
-.rc-zones{position:relative;z-index:1;display:grid;grid-template-columns:repeat(var(--zones),minmax(0,1fr));gap:clamp(70px,12vw,170px)}
-.rc-zone{border:1.5px dashed rgba(255,255,255,.45);border-radius:14px;padding:10px;background:rgba(255,255,255,.06)}
-.rc-zone-h{display:flex;justify-content:space-between;align-items:baseline;margin:0 4px 10px;font-size:13px;color:rgba(255,255,255,.85)}
-.rc-zone-h b{font-size:15px;color:#fff;letter-spacing:.02em}
-.rc-zone-b{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
-.rc-map .rc-pc{background:rgba(255,255,255,.96);color:var(--fg);border-color:transparent;box-shadow:0 4px 14px rgba(5,30,60,.25)}
-.rc-map .rc-pc.me{outline:2px solid #ffd166}
-.rc-map .rc-pc em{font-style:normal;color:var(--muted);font-weight:500}
-.rc-map .rc-load.has{color:#c0262d;font-weight:600}
-.rc-map-leg{font-size:12px;color:var(--muted);margin:8px 2px 0}
-.rc-map-leg .env{display:inline-block;background:#1565b0;color:#fff;border-radius:4px;padding:0 4px;margin-right:4px}
-@media (max-width:760px){.rc-zones{grid-template-columns:1fr;gap:34px}.rc-map{padding:14px 34px}}
+.rc-flow-hit{fill:none;stroke:transparent;stroke-width:14}
+.rc-flow-p{fill:none;stroke-width:1.8;stroke-dasharray:5 5;opacity:.9;animation:rcdash 1s linear infinite;filter:drop-shadow(0 0 3px currentColor)}
+.rc-flow:hover .rc-flow-p{stroke-width:3}
+.rc-env{filter:drop-shadow(0 0 5px rgba(0,229,255,.8))}
+@keyframes rcdash{to{stroke-dashoffset:-20}}
+@media (prefers-reduced-motion:reduce){.rc-flow-p,.rc-map::before,.rc-map-top .cur,.rc-map-top .dot{animation:none}}
+.rc-zones{position:relative;z-index:1;display:grid;grid-template-columns:repeat(var(--zones),minmax(0,1fr));gap:clamp(60px,9vw,130px)}
+.rc-zone{border:1px dashed rgba(0,255,170,.32);border-radius:10px;padding:8px;background:rgba(0,255,170,.025)}
+.rc-zone-h{display:flex;justify-content:space-between;align-items:baseline;margin:0 4px 8px;font-size:11px;color:#6fbfae;letter-spacing:.06em}
+.rc-zone-h b{font-size:12.5px;color:#5ff2c9;text-shadow:0 0 6px rgba(0,255,170,.5)}
+.rc-zone-b{display:flex;flex-direction:column;gap:6px}
+.rc-map .rc-pc.rc-mp{display:flex;flex-direction:row;align-items:center;gap:9px;padding:6px 8px;border-radius:8px;background:rgba(8,22,36,.92);border:1px solid rgba(0,229,255,.22);color:#d9f7ee;box-shadow:none;transition:border-color .15s,box-shadow .15s}
+.rc-map .rc-pc.rc-mp:hover{border-color:rgba(0,229,255,.7);box-shadow:0 0 12px rgba(0,229,255,.25)}
+.rc-map .rc-pc.sup{border-color:rgba(255,209,102,.6);background:linear-gradient(90deg,rgba(255,209,102,.10),rgba(8,22,36,.92) 60%)}
+.rc-map .rc-pc.me{border-color:#39ff14;box-shadow:0 0 10px rgba(57,255,20,.3)}
+.rc-mp-av{position:relative;flex:none;display:inline-flex}
+.rc-mp-av .av{width:32px;height:32px;font-size:11px;box-shadow:0 0 0 1.5px rgba(0,229,255,.55)}
+.rc-mp-av i{position:absolute;right:-1px;bottom:-1px;width:9px;height:9px;border-radius:50%;border:1.5px solid #040a12}
+.rc-mp-av i.idle{background:#39ff14;box-shadow:0 0 5px #39ff14}.rc-mp-av i.busy{background:#ff4d6d;box-shadow:0 0 6px #ff4d6d}
+.rc-mp-t{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
+.rc-mp-t b{font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#eafff8}
+.rc-mp-t b em{font-style:normal;color:#39ff14;font-weight:500}
+.rc-mp-t small{font-size:10.5px;color:#7fb3a7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rc-mp-t .ld{color:#ff6b81}
+.rc-sup{display:inline-block;font-size:9px;font-weight:700;letter-spacing:.08em;color:#03101c;background:#ffd166;border-radius:3px;padding:0 4px;margin-right:5px;vertical-align:1px}
+.rc-mp-a{display:flex;gap:4px;flex:none}
+.rc-ib{width:28px;height:28px;display:grid;place-items:center;border-radius:6px;border:1px solid rgba(0,229,255,.35);background:transparent;color:#5ff2c9;cursor:pointer;padding:0}
+.rc-ib svg{width:14px;height:14px}
+.rc-ib:hover{background:rgba(0,229,255,.14);color:#fff;box-shadow:0 0 8px rgba(0,229,255,.4)}
+.rc-ib:focus-visible{outline:2px solid #00e5ff;outline-offset:1px}
+.rc-map-leg{font-size:11.5px;color:var(--muted);margin:8px 2px 0;display:flex;gap:14px;flex-wrap:wrap;font-family:ui-monospace,Consolas,monospace}
+@media (max-width:760px){.rc-zones{grid-template-columns:1fr;gap:26px}.rc-map{padding:12px 30px}}
 .rc-team{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
 .rc-pc{border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px;background:var(--surface)}
 .rc-pc-h{display:flex;gap:10px;align-items:center;min-width:0}
@@ -574,18 +595,23 @@ function rcTeamHtml(){
   if(team.length < 2) return '';
   const load = m => RC.hs.filter(h => rcSt(h) !== 'completed' && rcIsRecipient(h, m) && h.to_kind === 'person').length + RC.tasks.filter(t => rcTaskOpen(t) && t.to_kind === 'person' && rcLc(t.to_value) === m.email).length;
   const zones = new Map();
+  const isSup = m => /superintendent/i.test(rcProf(m).position || '');
   for(const m of team){ const k = rcLc(m.roster) || '-'; if(!zones.has(k)) zones.set(k, []); zones.get(k).push(m); }
+  for(const l of zones.values()) l.sort((a, b) => isSup(b) - isSup(a) || a.full_name.localeCompare(b.full_name));
   const rank = k => { const i = RC_ZONE_ORDER.indexOf(k); return i < 0 ? (k === '-' ? 99 : 50) : i; };
   const zk = [...zones.keys()].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
-  const card = m => { const pr = rcProf(m), l = load(m), self = m.email === me.email;
-    return `<div class="rc-pc rc-mp ${self ? 'me' : ''}" data-node="${esc(m.email)}"><div class="rc-pc-h"><span class="rc-mp-av">${avatar(pr, 'lg')}</span><span class="rc-pp-t"><b>${esc(m.full_name)}${self ? ' <em>(Та)</em>' : ''}</b><small>${esc(pr.position || ' ')}</small><span class="rc-load ${l ? 'has' : ''}">${l ? l + ' нээлттэй ажил' : 'Нээлттэй ажилгүй'}</span></span></div>
-      ${self ? '' : `<div class="rc-pc-a"><button class="btn btn-sm" data-act="rc-quick" data-k="ho" data-to="${esc(m.email)}">${RCI.ho} Handover</button>${RC.hasTasks ? `<button class="btn btn-sm" data-act="rc-quick" data-k="task" data-to="${esc(m.email)}">${RCI.task} Ажил</button>` : ''}</div>`}</div>`; };
+  const card = m => { const pr = rcProf(m), l = load(m), self = m.email === me.email, sup = isSup(m);
+    return `<div class="rc-pc rc-mp ${self ? 'me' : ''} ${sup ? 'sup' : ''}" data-node="${esc(m.email)}">
+      <span class="rc-mp-av">${avatar(pr, 'sm')}<i class="${l ? 'busy' : 'idle'}" title="${l ? l + ' нээлттэй ажил' : 'Нээлттэй ажилгүй'}"></i></span>
+      <span class="rc-mp-t"><b>${esc(m.full_name)}${self ? ' <em>· Та</em>' : ''}</b><small>${sup ? '<span class="rc-sup">SUPT</span>' : ''}${esc(pr.position || '—')}${l ? ` · <span class="ld">${l} нээлттэй</span>` : ''}</small></span>
+      ${self ? '' : `<span class="rc-mp-a"><button class="rc-ib" data-act="rc-quick" data-k="ho" data-to="${esc(m.email)}" title="Handover илгээх" aria-label="${esc(m.full_name)} руу handover илгээх">${RCI.ho}</button>${RC.hasTasks ? `<button class="rc-ib" data-act="rc-quick" data-k="task" data-to="${esc(m.email)}" title="Ажил даалгах" aria-label="${esc(m.full_name)}-д ажил даалгах">${RCI.task}</button>` : ''}</span>`}</div>`; };
   const flows = rcTeamFlows(team);
   return `<section class="rc-box"><h2>${RCI.members} Миний алба — ${esc(me.dept)} <small>${team.length} хүн · ${flows.length ? flows.length + ' нээлттэй handover замдаа' : 'картаас шууд илгээнэ'}</small></h2>
     <div class="rc-map" id="rc-map" style="--zones:${zk.length}"><svg class="rc-map-svg" aria-hidden="true"></svg>
-      <div class="rc-zones">${zk.map(k => `<div class="rc-zone" data-zone="${esc(k)}"><div class="rc-zone-h"><b>${k === '-' ? 'Ээлжгүй' : 'Roster ' + esc(zones.get(k)[0].roster)}</b><span>${zones.get(k).length} хүн</span></div><div class="rc-zone-b">${zones.get(k).map(card).join('')}</div></div>`).join('')}</div>
+      <div class="rc-map-top"><span>&gt; SHIFT_NET :: ${esc(String(me.dept || '').toUpperCase())}<i class="cur">_</i></span><span>${team.length} NODES · ${flows.length} LIVE${flows.length ? ' <b class="dot"></b>' : ''}</span></div>
+      <div class="rc-zones">${zk.map(k => `<div class="rc-zone" data-zone="${esc(k)}"><div class="rc-zone-h"><b>// ROSTER_${k === '-' ? 'NONE' : esc(String(zones.get(k)[0].roster).toUpperCase())}</b><span>${String(zones.get(k).length).padStart(2, '0')} node</span></div><div class="rc-zone-b">${zones.get(k).map(card).join('')}</div></div>`).join('')}</div>
     </div>
-    ${flows.length ? `<p class="rc-map-leg"><span class="env">✉</span> Захидал гүйж буй сум = хүлээн аваагүй / хаагдаагүй handover. Сум дээр дарвал нээгдэнэ.</p>` : ''}</section>`;
+    ${flows.length ? `<p class="rc-map-leg"><span style="color:#00e5ff">━ нээлттэй</span><span style="color:#ffd166">━ хаах хүсэлт</span><span style="color:#ff4d6d">━ хугацаа хэтэрсэн</span><span>✉ сум дээр дарвал handover нээгдэнэ</span></p>` : ''}</section>`;
 }
 // Нээлттэй handover: хүнээс хүнд, эсвэл хүнээс ээлж рүү (албан доторх)
 function rcTeamFlows(team){
@@ -612,14 +638,14 @@ function rcMapDraw(){
     let x1, y1, x2, y2, mx, my;
     if(Math.abs(A.cx - B.cx) < Math.max(40, (A.r - A.l) / 2)){            // нэг баганад: гадна тал руу нумарна
       const right = A.cx < W / 2; x1 = right ? A.r : A.l; x2 = right ? B.r : B.l; y1 = A.cy; y2 = f.to ? B.cy : B.b;
-      mx = (x1 + x2) / 2 + (right ? 1 : -1) * (46 + 18 * k); my = (y1 + y2) / 2;
+      mx = (x1 + x2) / 2 + (right ? 1 : -1) * (34 + 14 * k); my = (y1 + y2) / 2;
     } else {
       const toR = B.cx > A.cx; x1 = toR ? A.r : A.l; y1 = A.cy; x2 = f.to ? (toR ? B.l : B.r) : B.cx; y2 = f.to ? B.cy : B.b + 4;
       mx = (x1 + x2) / 2; my = (y1 + y2) / 2 + (k % 2 ? -1 : 1) * (18 + 16 * k);
     }
     const d = `M${x1.toFixed(1)} ${y1.toFixed(1)} Q${mx.toFixed(1)} ${my.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
-    const col = f.late ? '#ff8a80' : f.review ? '#ffd166' : '#ffffff', dur = (2.4 + Math.hypot(x2 - x1, y2 - y1) / 400).toFixed(1);
-    const env = `<g class="rc-env"><rect x="-13" y="-9" width="26" height="18" rx="3" fill="${col}" stroke="#0b3a6e" stroke-width="1.3"/><path d="M-12 -8L0 2L12 -8" fill="none" stroke="#0b3a6e" stroke-width="1.5"/></g>`;
+    const col = f.late ? '#ff4d6d' : f.review ? '#ffd166' : '#00e5ff', dur = (2.4 + Math.hypot(x2 - x1, y2 - y1) / 400).toFixed(1);
+    const env = `<g class="rc-env"><rect x="-11" y="-7.5" width="22" height="15" rx="2" fill="#03101c" stroke="${col}" stroke-width="1.6"/><path d="M-10 -6.5L0 1.5L10 -6.5" fill="none" stroke="${col}" stroke-width="1.5"/></g>`;
     out += `<g class="rc-flow" data-act="rc-open" data-id="${f.id}" role="button"><title>${esc(f.who)} → ${esc(f.tl)}: ${esc(f.subj)}${f.review ? ' (хаах хүсэлт)' : ''}${f.late ? ' — хугацаа хэтэрсэн' : ''}</title>
       <path d="${d}" class="rc-flow-hit"/><path d="${d}" class="rc-flow-p" stroke="${col}" marker-end="url(#rc-mh)"/>
       <circle cx="${x1.toFixed(1)}" cy="${y1.toFixed(1)}" r="4" fill="${col}"/>
