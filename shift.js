@@ -1090,6 +1090,7 @@ function rcItemAlert(){
   return `<div class="rc-alert ${me.late || by.late ? 'bad' : 'warn'}" role="status">${RCD.info}<span>${parts.join(' ')}</span><button class="btn btn-sm" data-act="rc-ivgo" data-scope="${me.todo ? 'me' : 'by'}" data-st="${me.late || by.late ? 'late' : 'todo'}">Харах</button></div>`;
 }
 // ---------- Алба (хянагч): алба сонгоод тухайн албаны бүх handover-ыг, нууцлалтайг ч харна ----------
+const RC_DEPTS_HIDE = ['hr']; // «Алба» цэсэнд харуулахгүй алба
 const rcOverseer = () => S.admin || RC.me?.role === 'supervisor';
 function rcHoDepts(h){
   const out = new Set(); const add = d => { d = String(d || '').trim(); if(d) out.add(d); };
@@ -1104,6 +1105,7 @@ function rcDepts(){
   const f = RC.df || (RC.df = { dept:'', st:'open', conf:false });
   const names = new Map();
   for(const d of [...RC.members.filter(m => m.active).map(m => m.dept), ...RC.hs.map(h => h.from_dept)]) if(d && String(d).trim()) names.set(rcLc(d), names.get(rcLc(d)) || String(d).trim());
+  for(const k of RC_DEPTS_HIDE) names.delete(k);
   const ds = [...names].sort((a, b) => a[1].localeCompare(b[1]));
   const of = k => RC.hs.filter(h => rcHoDepts(h).includes(k));
   const stat = l => ({ open:l.filter(h => rcSt(h) === 'open').length, review:l.filter(rcIsReview).length, done:l.filter(h => rcSt(h) === 'completed').length, conf:l.filter(h => h.confidential).length, late:l.filter(rcOverdue).length });
