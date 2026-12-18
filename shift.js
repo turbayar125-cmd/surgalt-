@@ -612,7 +612,7 @@ function rcTeamHtml(){
   const zones = new Map();
   const isSup = m => /superintendent/i.test(rcProf(m).position || '');
   for(const m of team){ const k = rcLc(m.roster) || '-'; if(!zones.has(k)) zones.set(k, []); zones.get(k).push(m); }
-  const lvl = m => { const p = rcProf(m).position || ''; return /superintendent/i.test(p) ? 2 : /senior|ахлах/i.test(p) ? 1 : 0; };   // Superintendent → Senior → бусад
+  const lvl = m => { const p = rcProf(m).position || ''; return /superintendent/i.test(p) ? 3 : /senior|ахлах/i.test(p) ? 2 : /survey|engineer|инженер/i.test(p) ? 1 : 0; };   // Superintendent → Senior → Survey/Engineer → бусад (Shift master г.м.)
   for(const l of zones.values()) l.sort((a, b) => lvl(b) - lvl(a) || a.full_name.localeCompare(b.full_name));
   const rank = k => { const i = RC_ZONE_ORDER.indexOf(k); return i < 0 ? (k === '-' ? 99 : 50) : i; };
   const zk = [...zones.keys()].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
