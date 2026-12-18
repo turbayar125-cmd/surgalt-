@@ -200,7 +200,7 @@ create or replace function public.rc_shift_only() returns boolean
 language plpgsql stable security definer set search_path = public as $$
 declare me text := public.rc_email(); r boolean;
 begin
-  if not exists (select 1 from public.rc_members m where m.email = me and m.active and not m.training_access) then return false; end if;
+  if not exists (select 1 from public.rc_members m where m.email = me and m.active and not m.training_access and m.role <> 'supervisor') then return false; end if;
   if public.is_admin() then return false; end if;
   if to_regclass('public.app_viewers') is not null then
     execute 'select exists (select 1 from public.app_viewers where email = $1)' into r using me;
@@ -764,6 +764,7 @@ begin
   k := lower(regexp_replace(coalesce(m.dept, ''), '[\s.\-_/]+', '', 'g'));
   if k = '' then return -1; end if;
   if k = 'hse' then return null; end if;               -- HSE бүх албыг харна (засахгүй)
+  if m.role = 'supervisor' then return null; end if;   -- Хянагч бүх албыг харна (засахгүй)
   select d.id into did from public.departments d where lower(regexp_replace(d.name, '[\s.\-_/]+', '', 'g')) = k order by d.id limit 1;
   if did is null then
     select d.id into did from public.departments d where lower(regexp_replace(d.name, '[\s.\-_/]+', '', 'g')) like k || '%' order by length(d.name), d.id limit 1;
