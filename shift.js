@@ -619,7 +619,8 @@ function rcTeamHtml(){
   const isSup = m => /superintendent|manager/i.test(rcProf(m).position || '') || RC_DIR_RE.test(rcProf(m).position || '');
   const lvl = m => { const p = rcProf(m).position || ''; return RC_DIR_RE.test(p) ? 6 : /superintendent|manager|менежер/i.test(p) ? 5 : /senior|ахлах/i.test(p) ? 4 : /fixed\s*plant/i.test(p) ? 3 : /planning|төлөвлө/i.test(p) ? 2 : /survey|engineer|инженер/i.test(p) ? 1 : 0; };
   // Дараалал: Manager/Superintendent → Senior → Fixed Plant Engineer → Planning Engineer → бусад инженер, Survey → Shift master г.м.
-  const heads = team.filter(m => lvl(m) === 6);   // Захирал — бүсээс гадна, хамгийн дээр голд
+  const heads = team.filter(m => lvl(m) === 6 || (lvl(m) === 5 && !String(m.roster || '').trim()))   // Захирал, ээлжгүй менежер — бүсээс гадна, хамгийн дээр голд
+    .sort((a, b) => lvl(b) - lvl(a) || a.full_name.localeCompare(b.full_name));
   for(const m of team){ if(heads.includes(m)) continue; const k = rcLc(m.roster) || '-'; if(!zones.has(k)) zones.set(k, []); zones.get(k).push(m); }
   for(const l of zones.values()) l.sort((a, b) => lvl(b) - lvl(a) || a.full_name.localeCompare(b.full_name));
   const rank = k => { const i = RC_ZONE_ORDER.indexOf(k); return i < 0 ? (k === '-' ? 99 : 50) : i; };
