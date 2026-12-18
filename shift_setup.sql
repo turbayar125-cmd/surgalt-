@@ -13,7 +13,7 @@ create table if not exists public.rc_members (
   full_name        text not null,
   dept             text,                       -- BP, CP, MT …
   roster           text,                       -- A, B, C, C1
-  role             text not null default 'member' check (role in ('member','lead')),  -- lead: бүх handover-ыг харна
+  role             text not null default 'member' check (role in ('member','lead','supervisor')),  -- lead: бүх handover; supervisor: нууцлалтайг ч
   training_access  boolean not null default false,  -- false бол сургалтын хэсгийг харахгүй
   active           boolean not null default true,
   added_at         timestamptz not null default now(),
@@ -41,6 +41,7 @@ create table if not exists public.rc_handovers (
 create index if not exists rc_handovers_created_idx on public.rc_handovers(created_at desc);
 -- Хугацаа, төлөв: Open → (хүлээн авагч хаах хүсэлт) → Completed. Илгээгч дахин нээж болно.
 alter table public.rc_handovers add column if not exists due_date    date;
+alter table public.rc_handovers add column if not exists confidential boolean not null default false;  -- Superintendent ↔ Superintendent
 alter table public.rc_handovers add column if not exists status      text not null default 'open';
 alter table public.rc_handovers add column if not exists closed_at   timestamptz;
 alter table public.rc_handovers add column if not exists closed_by   text;
@@ -95,9 +96,40 @@ language sql stable security definer set search_path = public as $$
   select public.is_admin() or exists (select 1 from public.rc_members m where m.email = public.rc_email() and m.active);
 $$;
 
+-- Хуучин суулгацын эрхийн хязгаарлалтыг шинэчилнэ ('supervisor' нэмэгдсэн)
+alter table public.rc_members drop constraint if exists rc_members_role_check;
+alter table public.rc_members add constraint rc_members_role_check check (role in ('member','lead','supervisor')) not valid;
+
 create or replace function public.rc_is_lead() returns boolean
 language sql stable security definer set search_path = public as $$
-  select public.is_admin() or exists (select 1 from public.rc_members m where m.email = public.rc_email() and m.active and m.role = 'lead');
+  select public.is_admin() or exists (select 1 from public.rc_members m where m.email = public.rc_email() and m.active and m.role in ('lead','supervisor'));
+$$;
+
+-- Хянагч: бүх албаны бүх handover-ыг, нууцлалтайг ч харна
+create or replace function public.rc_is_overseer() returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.is_admin() or exists (select 1 from public.rc_members m where m.email = public.rc_email() and m.active and m.role = 'supervisor');
+$$;
+
+-- Албан тушаал нь Superintendent эсэх (сургалтын employees бүртгэлээс: имэйл, эсвэл нэрээр)
+create or replace function public.rc_is_super(em text) returns boolean
+language plpgsql stable security definer set search_path = public as $$
+declare r boolean := false; nm text;
+begin
+  if em is null or to_regclass('public.employees') is null then return false; end if;
+  select lower(trim(full_name)) into nm from public.rc_members where email = lower(trim(em));
+  execute $q$select exists (select 1 from public.employees e where coalesce(e.active, true) and e.position ilike '%superintendent%'
+      and (lower(trim(e.email)) = lower(trim($1)) or ($2 is not null and (lower(trim(e.full_name)) = $2
+        or lower(trim(e.full_name)) = trim(split_part($2, ' ', 2) || ' ' || split_part($2, ' ', 1))))))$q$ into r using em, nm;
+  return coalesce(r, false);
+exception when others then return false;
+end $$;
+
+-- Илгээгчийн албаны хүн эсэх (албаны handover албандаа бүгдэд харагдана)
+create or replace function public.rc_same_dept(fd text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select nullif(trim(fd), '') is not null and exists (select 1 from public.rc_members m where m.email = public.rc_email() and m.active
+    and lower(trim(coalesce(m.dept, ''))) = lower(trim(fd)));
 $$;
 
 -- Нэвтэрсэн хүн хүлээн авагчийн нөхцөлд таарч байгаа эсэх (мөрийн утгаар)
@@ -133,13 +165,18 @@ language sql stable security definer set search_path = public as $$
     and public.rc_recipient_match(h.to_kind, h.to_value, h.to_dept));
 $$;
 
--- Харах эрх: илгээгч, хүлээн авагч, илгээгчийн ээлжийн хамт олон, ахлах (lead), админ
+-- Харах эрх: илгээгч, хүлээн авагч, илгээгчийн албаны хүмүүс, ахлах (lead), хянагч, админ.
+-- Нууцлалтай (Superintendent ↔ Superintendent) handover: зөвхөн илгээгч, хүлээн авагч, хянагч (supervisor), админ.
+create or replace function public.rc_ho_visible(sid uuid, kind text, val text, tdept text, fr text, fd text, conf boolean) returns boolean
+language sql stable security definer set search_path = public as $$
+  select sid = auth.uid() or public.rc_recipient_match(kind, val, tdept)
+    or case when coalesce(conf, false) then public.rc_is_overseer()
+            else public.rc_is_lead() or public.rc_same_crew(fr, fd) or public.rc_same_dept(fd) end;
+$$;
 create or replace function public.rc_can_see(hid bigint) returns boolean
 language sql stable security definer set search_path = public as $$
-  select exists (select 1 from public.rc_handovers h where h.id = hid and (
-    public.rc_is_lead() or h.sender_id = auth.uid()
-    or public.rc_recipient_match(h.to_kind, h.to_value, h.to_dept)
-    or public.rc_same_crew(h.from_roster, h.from_dept)));
+  select exists (select 1 from public.rc_handovers h where h.id = hid
+    and public.rc_ho_visible(h.sender_id, h.to_kind, h.to_value, h.to_dept, h.from_roster, h.from_dept, h.confidential));
 $$;
 
 create or replace function public.rc_is_sender(hid bigint) returns boolean
@@ -174,7 +211,7 @@ end $$;
 do $$
 declare f text;
 begin
-  foreach f in array array['rc_email()','rc_is_member()','rc_is_lead()','rc_recipient_match(text,text,text)','rc_same_crew(text,text)','rc_dept_ok(text,text,text)','rc_is_recipient(bigint)','rc_can_see(bigint)','rc_is_sender(bigint)','rc_path_hid(text)','rc_shift_only()'] loop
+  foreach f in array array['rc_email()','rc_is_member()','rc_is_lead()','rc_is_overseer()','rc_is_super(text)','rc_same_dept(text)','rc_ho_visible(uuid,text,text,text,text,text,boolean)','rc_recipient_match(text,text,text)','rc_same_crew(text,text)','rc_dept_ok(text,text,text)','rc_is_recipient(bigint)','rc_can_see(bigint)','rc_is_sender(bigint)','rc_path_hid(text)','rc_shift_only()'] loop
     execute format('revoke all on function public.%s from public, anon', f);
     execute format('grant execute on function public.%s to authenticated', f);
   end loop;
@@ -195,6 +232,8 @@ begin
   if new.to_kind = 'person' then new.to_value := lower(trim(new.to_value)); end if;
   new.subject := left(trim(new.subject), 300);
   new.status := 'open'; new.closed_at := null; new.closed_by := null; new.close_note := null;
+  -- Superintendent ↔ Superintendent (хүнд шууд) бол нууцлалтай
+  new.confidential := new.to_kind = 'person' and public.rc_is_super(public.rc_email()) and public.rc_is_super(new.to_value);
   return new;
 end $$;
 drop trigger if exists rc_handover_fill on public.rc_handovers;
@@ -227,9 +266,7 @@ create policy "rc_members_admin" on public.rc_members for all    to authenticate
 drop policy if exists "rc_h_read"   on public.rc_handovers;
 drop policy if exists "rc_h_insert" on public.rc_handovers;
 create policy "rc_h_read"   on public.rc_handovers for select to authenticated using (
-  public.rc_is_lead() or sender_id = auth.uid()
-  or public.rc_recipient_match(to_kind, to_value, to_dept)
-  or public.rc_same_crew(from_roster, from_dept));
+  public.rc_ho_visible(sender_id, to_kind, to_value, to_dept, from_roster, from_dept, confidential));
 create policy "rc_h_insert" on public.rc_handovers for insert to authenticated with check (public.rc_is_member() and sender_id = auth.uid() and public.rc_dept_ok(to_kind, to_value, to_dept));
 
 drop policy if exists "rc_a_read"   on public.rc_attachments;
@@ -863,3 +900,14 @@ begin
 end $$;
 revoke all on function public.rc_notify_handover(bigint) from public, anon;
 grant execute on function public.rc_notify_handover(bigint) to authenticated;
+
+-- =====================================================================
+--  Нууцлалтай handover ба хянагчид
+--  * Superintendent ↔ Superintendent хооронд хүнд шууд илгээсэн handover-ыг албаны бусад хүмүүс харахгүй
+--  * Хянагч (supervisor): бүх албаны бүх handover-ыг, нууцлалтайг ч харна
+-- =====================================================================
+update public.rc_handovers h set confidential = true
+where h.to_kind = 'person' and not h.confidential and public.rc_is_super(h.from_email) and public.rc_is_super(h.to_value);
+
+update public.rc_members set role = 'supervisor'
+where role <> 'supervisor' and (full_name ilike 'Munkhsukh Bat%' or full_name ilike 'Bayarbaatar Munkh%');

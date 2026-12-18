@@ -144,6 +144,10 @@ RCI.tasks = RCI.task;
 .rc-ppw.picked .rc-pp{max-height:none;grid-template-columns:minmax(0,340px)}
 .rc-ppw:not(.picked) .rc-pp-chg{display:none}
 .rc-pp-chg{margin-top:8px}
+.rc-conf{background:#2b2f3a;color:#fff;border-color:#2b2f3a;display:inline-flex;align-items:center;gap:4px}
+.rc-conf svg{width:12px;height:12px}
+.rc-conf-box{background:#eef0f4;border:1px solid #c9ced8}
+.rc-conf-box svg{width:15px;height:15px;vertical-align:-2px}
 .rc-rp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .rc-rp-i{display:flex;flex-direction:column;align-items:center;gap:2px;border:1px solid var(--line);border-radius:12px;padding:10px 6px;cursor:pointer;background:var(--surface);position:relative}
 .rc-rp-i:hover{border-color:var(--faint)}
@@ -400,7 +404,7 @@ function viewShift(){
       <button class="side-back" data-act="hub-home" title="Үндсэн нүүр хуудас руу буцах"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg><span class="lbl">Үндсэн нүүр</span></button>
       <div class="brand" data-act="hub-home" title="Үндсэн нүүр хуудас" style="cursor:pointer"><img class="brand-logo" src="logo-dark.png" alt="Premium"><img class="brand-mark-img" src="logo-mark.png" alt="Premium"><span class="brand-app">Ээлж солилтын мэдээлэл</span></div>
       <nav class="nav" aria-label="Цэс">${nav.map(([k, l, n]) => `<button data-act="rc-nav" data-v="${k === 'ho' ? (pend ? 'in' : 'new') : k}" ${cur === k ? 'aria-current="page"' : ''}>${RCI[k]}<span class="lbl">${l}</span>${n ? `<span class="badge"${k === 'board' ? ' style="background:#3d7be0"' : ''}>${n}</span>` : ''}</button>`).join('')}</nav>
-      <div class="side-foot">${DEMO ? '<span>Демо горим</span>' : `<span class="role ${S.admin ? 'adm' : 'view'}">${me ? esc([me.dept, me.roster ? 'Roster ' + me.roster : ''].filter(Boolean).join(' · ') || 'Хэрэглэгч') : 'Админ'}${me?.role === 'lead' ? ' · Ахлах' : ''}</span><span class="who-email">${esc(S.user?.email || '')}</span><button class="logout" data-act="pw-change" title="Нууц үг солих" aria-label="Нууц үг солих">${I.lock}<span class="lbl">Нууц үг солих</span></button><button class="logout" data-act="logout" title="Системээс гарах" aria-label="Системээс гарах">${I.out}<span class="lbl">Системээс гарах</span></button>`}</div>
+      <div class="side-foot">${DEMO ? '<span>Демо горим</span>' : `<span class="role ${S.admin ? 'adm' : 'view'}">${me ? esc([me.dept, me.roster ? 'Roster ' + me.roster : ''].filter(Boolean).join(' · ') || 'Хэрэглэгч') : 'Админ'}${RC_ROLE[me?.role] ? ' · ' + RC_ROLE[me.role] : ''}</span><span class="who-email">${esc(S.user?.email || '')}</span><button class="logout" data-act="pw-change" title="Нууц үг солих" aria-label="Нууц үг солих">${I.lock}<span class="lbl">Нууц үг солих</span></button><button class="logout" data-act="logout" title="Системээс гарах" aria-label="Системээс гарах">${I.out}<span class="lbl">Системээс гарах</span></button>`}</div>
     </aside>
     <main class="main"><div class="wrap">${DEMO ? '<div class="demo-bar"><b>Демо горим.</b><span>Жишээ өгөгдөл. Өөрчлөлт хадгалагдахгүй.</span></div>' : ''}${RC_VIEWS[RC.view]()}</div></main>
   </div>`;
@@ -414,7 +418,7 @@ function rcRow(h, tagged){
   const na = rcAttsOf(h.id).length, unread = (rcIsRecipient(h) && rcSt(h) === 'open') || (rcIsMine(h) && rcIsReview(h));
   return `<button class="rc-row ${rcIsReview(h) ? 'st-review' : rcIsOpen(h) ? 'st-open' : 'st-done'} ${unread ? 'unread' : ''}" data-act="rc-open" data-id="${h.id}">
     <span><span class="t">${esc(h.subject)}</span><br><span class="m">${rcWho(h.from_name, h.from_dept, h.from_roster)} → <b>${esc(h.to_label || h.to_value)}</b> · ${rcTime(h.created_at)}</span></span>
-    <span class="r">${tagged ? '<span class="chip chip-plain">Handover</span>' : ''}${(() => { const it = rcItemsOf(h.id); return it.length ? `<span class="chip chip-plain" title="Хаагдсан мөр / нийт">${it.filter(x => x.status === 'closed').length}/${it.length}</span>` : ''; })()}${na ? `<span class="chip chip-plain" title="Хавсралт">${RCI.clip} ${na}</span>` : ''}${rcStatusChip(h)}</span></button>`;
+    <span class="r">${h.confidential ? `<span class="chip rc-conf" title="Нууцлалтай — зөвхөн илгээгч, хүлээн авагч, хянагч харна">${I.lock} Нууц</span>` : ''}${tagged ? '<span class="chip chip-plain">Handover</span>' : ''}${(() => { const it = rcItemsOf(h.id); return it.length ? `<span class="chip chip-plain" title="Хаагдсан мөр / нийт">${it.filter(x => x.status === 'closed').length}/${it.length}</span>` : ''; })()}${na ? `<span class="chip chip-plain" title="Хавсралт">${RCI.clip} ${na}</span>` : ''}${rcStatusChip(h)}</span></button>`;
 }
 function rcListHtml(list, empty){
   if(!list.length) return `<div class="panel empty">${empty}</div>`;
@@ -442,7 +446,7 @@ function rcHome(){
   const unread = rcUnreadPosts().length;
   const dayName = ['Ням','Даваа','Мягмар','Лхагва','Пүрэв','Баасан','Бямба'][new Date().getDay()];
   return `<div class="rc-top"><div><h1>Сайн байна уу${first ? ', ' + first : ''}!</h1>
-      <p>${me?.dept ? `<span class="rc-tag">${esc(me.dept)} алба</span>` : ''}${me?.roster ? `<span class="rc-tag">Roster ${esc(me.roster)}</span>` : ''}${me?.role === 'lead' ? '<span class="rc-tag">Ахлах</span>' : ''} ${fmtDate(todayStr())}, ${dayName} · Өөр ээлж, нэг баг.</p></div>
+      <p>${me?.dept ? `<span class="rc-tag">${esc(me.dept)} алба</span>` : ''}${me?.roster ? `<span class="rc-tag">Roster ${esc(me.roster)}</span>` : ''}${RC_ROLE[me?.role] ? `<span class="rc-tag">${RC_ROLE[me.role]}</span>` : ''} ${fmtDate(todayStr())}, ${dayName} · Өөр ээлж, нэг баг.</p></div>
     ${me ? `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-w" data-act="rc-nav" data-v="new">${RCI.new} Handover илгээх</button>${RC.hasTasks ? `<button class="btn btn-o" data-act="rc-task-new">${RCI.task} Ажил даалгах</button>` : ''}</div>` : ''}</div>
   ${rcItemAlert()}
   <div class="rc-2">
@@ -734,7 +738,8 @@ function rcHist(){
 
 /* ---------- TASK ASSIGNMENT ---------- */
 const rcTlogOf = id => RC.tlog.filter(l => l.task_id === id).sort((a, b) => a.at.localeCompare(b.at));
-const rcIsLead = () => S.admin || RC.me?.role === 'lead';
+const rcIsLead = () => S.admin || ['lead','supervisor'].includes(RC.me?.role);
+const RC_ROLE = { lead:'Ахлах', supervisor:'Хянагч' };
 const rcTaskMine = t => rcLc(t.from_email) === rcEmail();
 const rcTaskForMe = t => { const m = RC.me; if(!m) return false;
   return (t.to_kind === 'person' && rcLc(t.to_value) === rcLc(m.email)) || (t.to_kind === 'dept' && !!m.dept && rcLc(t.to_value) === rcLc(m.dept))
@@ -947,6 +952,7 @@ function rcDetailBody(h){
   const needNote = canReturn || canReopen || canRequest;
   return `<div class="rc-det rc-det2">
     <div class="rc-subj">${esc(h.subject)}</div>
+    ${h.confidential ? `<div class="rc-note-box rc-conf-box">${I.lock} <b>Нууцлалтай handover</b> — Superintendent хоорондын тул албаны бусад хүмүүст харагдахгүй. Зөвхөн илгээгч, хүлээн авагч, хянагч (Munkhsukh, Bayarbaatar) харна.</div>` : ''}
     <div class="rc-mrow">${h.due_date ? `<span class="rc-mchip ${rcOverdue(h) ? 'bad' : ''}">${RCD.cal} Хугацаа: <b>${fmtDate(h.due_date)}</b>${rcOverdue(h) ? ' · хэтэрсэн' : ''}</span>` : ''}
       ${rcIsReview(h) ? '<span class="rc-st warn">● Хаах хүсэлт</span>' : rcIsOpen(h) ? '<span class="rc-st bad">● Open</span>' : `<span class="rc-st ok">${RCD.ok} Completed</span>`}
       ${!rcIsOpen(h) && h.closed_by ? `<span class="rc-mi2">${RCD.user} Хаасан: <b>${esc(h.closed_by)}</b> · ${rcTime(h.closed_at)}</span>` : ''}</div>
@@ -1000,7 +1006,7 @@ function rcMembers(){
   return `${rcHead('Хэрэглэгчид', `Ээлж солилтод эрхтэй ${RC.members.filter(m => m.active).length} хүн`, '<button class="btn" data-act="rc-mem-bulk">Олноор нэмэх</button><button class="btn btn-primary" data-act="rc-mem-edit">+ Хэрэглэгч нэмэх</button>')}
   <div class="panel panel-body"><p class="note">Энд нэмсэн хүн нэвтрэхийн тулд Supabase → <b>Authentication → Users → Add user</b> дээр ижил имэйлээр нэвтрэх эрх (нууц үг, Auto Confirm) үүсгэсэн байх ёстой. <b>Ахлах</b> бүх handover-ыг харна. <b>Сургалт харах</b> чагтгүй хүн сургалтын хэсгийг харахгүй.</p></div>
   <div class="panel tbl-wrap"><table class="tbl"><thead><tr><th>Нэр</th><th>Имэйл</th><th>Алба</th><th>Ээлж</th><th>Эрх</th><th>Сургалт харах</th><th>Төлөв</th><th></th></tr></thead><tbody>
-  ${l.length ? l.map(m => `<tr ${m.active ? '' : 'class="old"'}><td>${esc(m.full_name)}</td><td>${esc(m.email)}</td><td>${esc(m.dept || '—')}</td><td>${m.roster ? 'Roster ' + esc(m.roster) : '—'}</td><td>${m.role === 'lead' ? '<span class="chip chip-acc">Ахлах</span>' : 'Ажилтан'}</td><td>${m.training_access ? 'Тийм' : '—'}</td><td>${m.active ? '<span class="chip chip-ok">Идэвхтэй</span>' : '<span class="chip chip-none">Идэвхгүй</span>'}</td><td class="num"><button class="btn btn-sm" data-act="rc-mem-edit" data-email="${esc(m.email)}">Засах</button></td></tr>`).join('') : '<tr><td colspan="8" class="empty">Хэрэглэгч нэмээгүй байна.</td></tr>'}
+  ${l.length ? l.map(m => `<tr ${m.active ? '' : 'class="old"'}><td>${esc(m.full_name)}</td><td>${esc(m.email)}</td><td>${esc(m.dept || '—')}</td><td>${m.roster ? 'Roster ' + esc(m.roster) : '—'}</td><td>${RC_ROLE[m.role] ? `<span class="chip chip-acc">${RC_ROLE[m.role]}</span>` : 'Ажилтан'}</td><td>${m.training_access ? 'Тийм' : '—'}</td><td>${m.active ? '<span class="chip chip-ok">Идэвхтэй</span>' : '<span class="chip chip-none">Идэвхгүй</span>'}</td><td class="num"><button class="btn btn-sm" data-act="rc-mem-edit" data-email="${esc(m.email)}">Засах</button></td></tr>`).join('') : '<tr><td colspan="8" class="empty">Хэрэглэгч нэмээгүй байна.</td></tr>'}
   </tbody></table></div>`;
 }
 function rcDeptList(){ return [...new Set([...(S.depts || []).map(d => d.name), ...RC.members.map(m => m.dept)].filter(Boolean))].sort(); }
@@ -1011,7 +1017,7 @@ function rcMemForm(m){
     <div class="field"><label for="rm-name">Овог нэр</label><input class="inp" id="rm-name" name="full_name" required value="${esc(m.full_name || '')}"></div>
     <div class="grid2"><div class="field"><label for="rm-dept">Алба</label><input class="inp" id="rm-dept" name="dept" list="rm-depts" value="${esc(m.dept || '')}" placeholder="BP, CP, MT…"><datalist id="rm-depts">${rcDeptList().map(d => `<option value="${esc(d)}">`).join('')}</datalist></div>
       <div class="field"><label for="rm-roster">Ээлж (Roster)</label><select class="inp" id="rm-roster" name="roster"><option value="">— Ээлжгүй —</option>${[...new Set([...RC_ROSTERS, ...(m.roster && !RC_ROSTERS.includes(m.roster) ? [m.roster] : [])])].map(r => `<option value="${r}" ${r === m.roster ? 'selected' : ''}>Roster ${r}</option>`).join('')}</select></div></div>
-    <div class="field"><label for="rm-role">Эрх</label><select class="inp" id="rm-role" name="role"><option value="member" ${m.role !== 'lead' ? 'selected' : ''}>Ажилтан — өөрт, ээлж, албандаа хамаарахыг харна</option><option value="lead" ${m.role === 'lead' ? 'selected' : ''}>Ахлах — бүх handover-ыг харна</option></select></div>
+    <div class="field"><label for="rm-role">Эрх</label><select class="inp" id="rm-role" name="role"><option value="member" ${!RC_ROLE[m.role] ? 'selected' : ''}>Ажилтан — өөрт болон албандаа хамаарахыг харна</option><option value="lead" ${m.role === 'lead' ? 'selected' : ''}>Ахлах — бүх албаны handover (нууцлалтайгаас бусад)</option><option value="supervisor" ${m.role === 'supervisor' ? 'selected' : ''}>Хянагч — бүх албаны бүх handover, нууцлалтайг ч</option></select></div>
     <label class="check"><input type="checkbox" name="training_access" ${m.training_access ? 'checked' : ''}> Сургалтын хэсгийг бас харах</label>
     <label class="check"><input type="checkbox" name="active" ${m.active ? 'checked' : ''}> Идэвхтэй (чагтыг авбал нэвтрэх эрх хаагдана, түүх хадгалагдана)</label>
     <div class="m-foot"><button type="button" class="btn" data-act="close">Болих</button><button class="btn btn-primary" type="submit">Хадгалах</button></div></form>`;
