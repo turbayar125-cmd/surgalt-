@@ -1234,6 +1234,7 @@ function rcMemForm(m){
         <label class="btn btn-sm" style="cursor:pointer">Зураг сонгох<input type="file" accept="image/*" data-rcmphoto hidden></label>${m.photo ? '<button type="button" class="btn btn-sm" data-act="rc-mph-clear">Арилгах</button>' : ''}</div><input type="hidden" name="photo" value="${esc(m.photo || '')}"></div></div>` : ''}
     <div class="field"><label for="rm-role">Эрх</label><select class="inp" id="rm-role" name="role"><option value="member" ${!RC_ROLE[m.role] ? 'selected' : ''}>Ажилтан — өөрт болон албандаа хамаарахыг харна</option><option value="lead" ${m.role === 'lead' ? 'selected' : ''}>Ахлах — бүх албаны handover (нууцлалтайгаас бусад)</option><option value="supervisor" ${m.role === 'supervisor' ? 'selected' : ''}>Хянагч — бүх албаны бүх handover, нууцлалтайг ч</option></select></div>
     <label class="check"><input type="checkbox" name="training_access" ${m.training_access ? 'checked' : ''}> Сургалтын хэсгийг бас харах</label>
+    ${RC.memExtra ? `<label class="check"><input type="checkbox" name="all_depts" ${m.all_depts ? 'checked' : ''}> Сургалтын бүх албыг харах (зөвхөн харна, засахгүй)</label>` : ''}
     <label class="check"><input type="checkbox" name="active" ${m.active ? 'checked' : ''}> Идэвхтэй (чагтыг авбал нэвтрэх эрх хаагдана, түүх хадгалагдана)</label>
     <div class="m-foot"><button type="button" class="btn" data-act="close">Болих</button><button class="btn btn-primary" type="submit">Хадгалах</button></div></form>`;
 }
@@ -1447,7 +1448,8 @@ const RC_FORMS = {
     if(f.is_new.value && RC.members.some(m => m.email === email)) return toast('Энэ имэйл бүртгэлтэй байна', 'bad');
     const row = { email, full_name:f.full_name.value.trim(), dept:f.dept.value.trim() || null, roster:f.roster.value.trim().replace(/^roster\s*/i, '') || null,
       role:f.role.value, training_access:f.training_access.checked, active:f.active.checked, ...(f.is_new.value ? { added_by:rcEmail() } : {}),
-      ...(RC.memExtra && f.position ? { position:f.position.value.trim() || null, photo:f.photo.value || null } : {}) };
+      ...(RC.memExtra && f.position ? { position:f.position.value.trim() || null, photo:f.photo.value || null } : {}),
+      ...(RC.memExtra && f.all_depts && 'all_depts' in (RC.members[0] || { all_depts:1 }) ? { all_depts:f.all_depts.checked } : {}) };
     if(await run(() => rcUpsert([row]), 'Хадгалагдлаа')){ closeModal(); render(); }
   },
   'rc-bulk': async f => {
