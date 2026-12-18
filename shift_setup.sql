@@ -853,7 +853,7 @@ create or replace function public.rc_notify_handover(hid bigint) returns text
 language plpgsql security definer set search_path = public, extensions as $$
 declare
   h public.rc_handovers; api text; frm text := 'Ээлж солилт <noreply@otpclicenses.mn>'; comp text := ''; rto text;
-  rcpt text; rname text; items text := ''; subj text; body text; it record;
+  rcpt text; rname text; items text := ''; subj text; body text; it record; teams text; tmsg text := ''; tlines text := '';
   site text := 'https://otpclicenses.mn/';
 begin
   select * into h from public.rc_handovers where id = hid;
@@ -865,7 +865,10 @@ begin
   begin
     select decrypted_secret into api from vault.decrypted_secrets where name = 'resend_api_key' limit 1;
   exception when others then api := null; end;
-  if api is null then return 'skip: no api key'; end if;
+  begin   -- Teams: Power Automate Workflow-ийн webhook хаяг (Vault-д 'teams_webhook_url' нэрээр)
+    select decrypted_secret into teams from vault.decrypted_secrets where name = 'teams_webhook_url' limit 1;
+  exception when others then teams := null; end;
+  if api is null and teams is null then return 'skip: no api key'; end if;
   begin
     execute 'select from_email, company_name, reply_to from public.settings where id = 1' into frm, comp, rto;
   exception when others then null; end;
@@ -875,6 +878,7 @@ begin
   select full_name into rname from public.rc_members where lower(email) = rcpt;
 
   for it in select seq, text, status from public.rc_handover_items where handover_id = h.id order by seq loop
+    tlines := tlines || '<br>• <b>T-' || lpad(it.seq::text, 3, '0') || '</b> ' || public.rc_esc(it.text);
     items := items || '<tr><td style="padding:6px 10px;border-bottom:1px solid #e5e8ef;color:#1d4e89;font-weight:bold;white-space:nowrap">T-' || lpad(it.seq::text, 3, '0')
       || '</td><td style="padding:6px 10px;border-bottom:1px solid #e5e8ef;width:100%">' || public.rc_esc(it.text) || '</td><td style="padding:6px 10px;border-bottom:1px solid #e5e8ef;color:#b42318;white-space:nowrap">Нээлттэй</td></tr>';
   end loop;
@@ -897,6 +901,20 @@ begin
     || '<p style="margin:18px 0"><a href="' || site || '?ho=' || h.id || '" style="background:#1d4e89;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:bold;display:inline-block">Handover-ийг нээх</a></p>'
     || '<p style="color:#8a93a6;font-size:12px;margin:16px 0 0">' || public.rc_esc(coalesce(nullif(comp, ''), 'Premium')) || ' · Ээлж солилтын мэдээлэл · otpclicenses.mn</p></div>';
 
+  if teams is not null then
+    tmsg := '🔔 <b>Танд handover ирлээ</b><br><b>' || public.rc_esc(h.from_name) || '</b>'
+      || coalesce(' (' || public.rc_esc(nullif(concat_ws(' · ', h.from_dept, case when h.from_roster is not null then 'Roster ' || h.from_roster end), '')) || ')', '')
+      || '<br>' || public.rc_esc(h.subject)
+      || '<br>Ээлж: ' || to_char(h.shift_date, 'YYYY.MM.DD') || coalesce(' · Дуусгах: <b>' || to_char(h.due_date, 'YYYY.MM.DD') || '</b>', '')
+      || case when tlines <> '' then '<br><br><b>Үргэлжлүүлэх ажил</b>' || tlines else '' end
+      || coalesce('<br><br>⚠ ' || public.rc_esc(nullif(trim(h.info), '')), '')
+      || '<br><br><a href="' || site || '?ho=' || h.id || '">Handover-ийг нээх →</a>';
+    perform net.http_post(url := teams, headers := jsonb_build_object('Content-Type', 'application/json'),
+      body := jsonb_build_object('to', rcpt, 'from', h.from_name, 'subject', h.subject, 'message', tmsg, 'link', site || '?ho=' || h.id));
+  end if;
+  if api is null then
+    update public.rc_handovers set notified_at = now() where id = h.id; return 'sent';
+  end if;
   perform net.http_post(
     url     := 'https://api.resend.com/emails',
     headers := jsonb_build_object('Authorization', 'Bearer ' || api, 'Content-Type', 'application/json'),
