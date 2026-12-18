@@ -97,6 +97,11 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 -- Хуучин суулгацын эрхийн хязгаарлалтыг шинэчилнэ ('supervisor' нэмэгдсэн)
+-- Хэрэглэгчид хэсгээс оруулах албан тушаал, зураг (сургалтын бүртгэлд байхгүй хүнд; зураг = жижиг data URL)
+alter table public.rc_members add column if not exists position text;
+alter table public.rc_members add column if not exists photo text;
+alter table public.rc_members drop constraint if exists rc_members_photo_chk;
+alter table public.rc_members add constraint rc_members_photo_chk check (photo is null or (photo like 'data:image/%' and length(photo) < 300000)) not valid;
 alter table public.rc_members drop constraint if exists rc_members_role_check;
 alter table public.rc_members add constraint rc_members_role_check check (role in ('member','lead','supervisor')) not valid;
 
