@@ -724,7 +724,25 @@ create policy "rc_files_insert" on storage.objects for insert to authenticated
   with check (bucket_id = 'shift-files' and (public.rc_is_sender(public.rc_path_hid(name)) or public.rc_is_post_author(public.rc_post_path_id(name))
          or public.rc_is_log_author(public.rc_log_path_id(name))
          or (public.rc_ho_participant(public.rc_item_hid(public.rc_item_path_id(name))) and public.rc_ho_open(public.rc_item_hid(public.rc_item_path_id(name))))));
--- update / delete policy байхгүй: байршуулсан файлыг дарж бичих, устгах боломжгүй.
+-- Устгах: зөвхөн тухайн handover-ыг илгээгч эсвэл админ (handover устгахаас өмнө файлуудыг нь арилгана)
+create or replace function public.rc_can_delete_ho(hid bigint) returns boolean
+language sql stable security definer set search_path = public as $$
+  select hid is not null and (public.is_admin() or exists (select 1 from public.rc_handovers h where h.id = hid and h.sender_id = auth.uid()));
+$$;
+revoke all on function public.rc_can_delete_ho(bigint) from public, anon;
+grant execute on function public.rc_can_delete_ho(bigint) to authenticated;
+drop policy if exists "rc_files_delete" on storage.objects;
+create or replace function public.rc_can_delete_post(pid bigint) returns boolean
+language sql stable security definer set search_path = public as $$
+  select pid is not null and (public.is_admin() or exists (select 1 from public.rc_posts p where p.id = pid and p.author_id = auth.uid()));
+$$;
+revoke all on function public.rc_can_delete_post(bigint) from public, anon;
+grant execute on function public.rc_can_delete_post(bigint) to authenticated;
+create policy "rc_files_delete" on storage.objects for delete to authenticated
+  using (bucket_id = 'shift-files' and (public.rc_can_delete_ho(public.rc_path_hid(name)) or public.rc_can_delete_post(public.rc_post_path_id(name))
+         or public.rc_can_delete_ho(public.rc_log_hid(public.rc_log_path_id(name)))
+         or public.rc_can_delete_ho(public.rc_item_hid(public.rc_item_path_id(name)))));
+-- update policy байхгүй: байршуулсан файлыг дарж бичих боломжгүй.
 
 -- ---------- Зөвхөн ээлж солилтын эрхтэй хүн сургалтын хүснэгтүүдийг харахгүй ----------
 -- (Хэрэглэгчид хэсэгт "Сургалт харах" чагттай хүнд энэ хамаарахгүй.)
@@ -941,3 +959,35 @@ where role <> 'supervisor' and (full_name ilike 'Munkhsukh Bat%' or full_name il
 update public.rc_members set all_depts = true
 where not all_depts and lower(regexp_replace(full_name, '[^A-Za-z]', '', 'g')) in
   ('tergeljavkhlan', 'ulambayarbattsogt', 'tuguldurchinzorig', 'jargalbatgereljargal', 'munkherdenebatmunkh', 'tengisganbat');
+
+-- =====================================================================
+--  Handover устгах: илгээгч өөрийнхөө, админ бүх handover-ыг (мөр, хавсралт, баталгаа, явцтай нь)
+-- =====================================================================
+create or replace function public.rc_delete_handover(hid bigint) returns text
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.rc_can_delete_ho(hid) then raise exception 'Энэ handover-ыг устгах эрхгүй байна (зөвхөн илгээгч эсвэл админ)'; end if;
+  update public.rc_tasks set handover_id = null where handover_id = hid;
+  delete from public.rc_item_files    where handover_id = hid;
+  delete from public.rc_close_files   where handover_id = hid;
+  delete from public.rc_handover_log  where handover_id = hid;
+  delete from public.rc_handover_items where handover_id = hid;
+  delete from public.rc_acks          where handover_id = hid;
+  delete from public.rc_attachments   where handover_id = hid;
+  delete from public.rc_handovers     where id = hid;
+  return 'deleted';
+end $$;
+revoke all on function public.rc_delete_handover(bigint) from public, anon;
+grant execute on function public.rc_delete_handover(bigint) to authenticated;
+
+-- Мэдээ устгах: нийтэлсэн хүн өөрийнхөө, админ бүгдийг (файлтай нь)
+create or replace function public.rc_delete_post(pid bigint) returns text
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.rc_can_delete_post(pid) then raise exception 'Энэ мэдээг устгах эрхгүй байна (зөвхөн нийтэлсэн хүн эсвэл админ)'; end if;
+  delete from public.rc_post_files where post_id = pid;
+  delete from public.rc_posts where id = pid;
+  return 'deleted';
+end $$;
+revoke all on function public.rc_delete_post(bigint) from public, anon;
+grant execute on function public.rc_delete_post(bigint) to authenticated;

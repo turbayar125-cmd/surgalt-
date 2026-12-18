@@ -169,6 +169,8 @@ RCI.depts = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke=
 .rc-notif-ask svg{flex:none}
 .rc-bell.on{color:#7ee2a8}.rc-bell.off{opacity:.6}
 .rc-bell:not(.on):not(.off){color:#ffd166}
+.rc-del{color:#b42318;border-color:#f1c0bb;background:transparent}
+.rc-del:hover{background:#fdecea}
 .rc-rp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .rc-rp-i{display:flex;flex-direction:column;align-items:center;gap:2px;border:1px solid var(--line);border-radius:12px;padding:10px 6px;cursor:pointer;background:var(--surface);position:relative}
 .rc-rp-i:hover{border-color:var(--faint)}
@@ -1066,7 +1068,7 @@ function rcPostCard(p, seen){
   const files = rcPfilesOf(p.id), isNew = p.created_at > seen && rcLc(p.author_email) !== rcEmail(), mine = rcLc(p.author_email) === rcEmail();
   return `<article class="panel panel-body rc-post ${p.pinned ? 'pinned' : ''}">
     <div class="news-meta" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${p.pinned ? '<span class="chip chip-warn">Тогтоосон</span>' : ''}<span class="chip chip-acc">${esc(p.aud_label || 'Бүх хэрэглэгч')}</span>${isNew ? '<span class="chip chip-bad">Шинэ</span>' : ''}${p.archived ? '<span class="chip chip-none">Архив</span>' : ''}<span class="muted" style="font-size:13px">${rcWho(p.author_name, p.author_dept, p.author_roster)} · ${rcTime(p.created_at)}</span>
-      ${mine || rcIsLead() ? `<span style="margin-left:auto;display:flex;gap:6px">${rcIsLead() ? `<button class="btn btn-sm" data-act="rc-pflag" data-id="${p.id}" data-f="pinned">${p.pinned ? 'Тогтоохоо болих' : 'Тогтоох'}</button>` : ''}<button class="btn btn-sm" data-act="rc-pflag" data-id="${p.id}" data-f="archived">${p.archived ? 'Сэргээх' : 'Архивлах'}</button></span>` : ''}</div>
+      ${mine || rcIsLead() ? `<span style="margin-left:auto;display:flex;gap:6px">${rcIsLead() ? `<button class="btn btn-sm" data-act="rc-pflag" data-id="${p.id}" data-f="pinned">${p.pinned ? 'Тогтоохоо болих' : 'Тогтоох'}</button>` : ''}<button class="btn btn-sm" data-act="rc-pflag" data-id="${p.id}" data-f="archived">${p.archived ? 'Сэргээх' : 'Архивлах'}</button>${mine || S.admin ? `<button class="btn btn-sm rc-del" data-act="rc-pdel" data-id="${p.id}" title="Мэдээг бүрмөсөн устгах">🗑 Устгах</button>` : ''}</span>` : ''}</div>
     <h2 style="font-size:17px">${esc(p.title)}</h2>
     ${p.body ? `<div class="bd">${linkify(p.body)}</div>` : ''}
     ${files.length ? rcAttGrid(files) : ''}
@@ -1186,7 +1188,7 @@ function rcDetailBody(h){
       <input class="inp" id="rc-close-note" maxlength="500" placeholder="${canRequest ? 'Жишээ: Хашлагыг сольж, зургийг хавсаргав (заавал биш)' : 'Жишээ: Хашлагын нэг хэсэг дутуу байна'}">
       ${canRequest ? `<div class="rc-pick" style="margin-top:8px"><label class="btn btn-sm" style="cursor:pointer">${RCI.clip}<span>Файл сонгох</span><input type="file" multiple accept="${RC_ACCEPT}" data-rcfiles hidden></label><label class="btn btn-sm" style="cursor:pointer">${RCI.cam}<span>Зураг авах</span><input type="file" accept="image/*" capture="environment" data-rcfiles hidden></label></div><div class="rc-files" id="rc-files" style="margin-top:6px">${rcFileChips()}</div>` : ''}</div>` : ''}
     <div class="rc-bar">
-      <span>${canReopen ? `<button class="btn rc-bad-o" data-act="rc-hclose" data-a="reopen" data-id="${h.id}">${RCD.re} Дахин нээх (Open)</button>` : ''}${canReturn ? `<button class="btn rc-bad-o" data-act="rc-hclose" data-a="reopen" data-id="${h.id}">${RCD.re} Буцаах (Open)</button>` : ''}${canAck ? `<button class="btn" data-act="rc-ack" data-id="${h.id}">Хүлээн авлаа</button>` : ''}</span>
+      <span>${rcIsMine(h) || S.admin ? `<button class="btn rc-del" data-act="rc-hdel" data-id="${h.id}" title="Handover-ыг бүрмөсөн устгах">🗑 Устгах</button>` : ''}${canReopen ? `<button class="btn rc-bad-o" data-act="rc-hclose" data-a="reopen" data-id="${h.id}">${RCD.re} Дахин нээх (Open)</button>` : ''}${canReturn ? `<button class="btn rc-bad-o" data-act="rc-hclose" data-a="reopen" data-id="${h.id}">${RCD.re} Буцаах (Open)</button>` : ''}${canAck ? `<button class="btn" data-act="rc-ack" data-id="${h.id}">Хүлээн авлаа</button>` : ''}</span>
       <span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="close">✓ Хаах</button>${canRequest ? `<button class="btn btn-primary" data-act="rc-hclose" data-a="request" data-id="${h.id}" ${rcItemsLeft(h.id).length ? 'aria-disabled="true" style="opacity:.5"' : ''}>✓ Хаах хүсэлт илгээх</button>` : ''}${canClose ? `<button class="btn btn-primary" data-act="rc-hclose" data-a="close" data-id="${h.id}" ${rcItemsLeft(h.id).length ? 'aria-disabled="true" style="opacity:.5"' : ''}>✓ ${st === 'review' ? 'Батлаад хаах (Complete)' : 'Хаах (Complete)'}</button>` : ''}</span>
     </div>
   </div>`;
@@ -1344,6 +1346,29 @@ const RC_ACT = {
     else { try{ localStorage.setItem('rc_mute', '1'); } catch{} toast('Дуут мэдэгдэл унтраалаа'); }
     render(); },
   'rc-mph-clear': a => { const f = a.closest('form'); f.photo.value = ''; $('#rm-ph-prev').innerHTML = avatar({ id:1, full_name:f.full_name.value || '?' }, 'lg'); a.remove(); },
+  'rc-pdel': async a => { const id = Number(a.dataset.id), p = RC.posts.find(x => x.id === id); if(!p) return;
+    if(!await askConfirm(`«${p.title || 'Мэдээ'}» мэдээг файлтай нь бүрмөсөн устгах уу? Буцаах боломжгүй.`, 'Устгах')) return;
+    const ok = await run(async () => {
+      if(!DEMO){
+        const paths = RC.pfiles.filter(x => x.post_id === id).map(x => x.path).filter(Boolean);
+        if(paths.length){ const r = await sb.storage.from('shift-files').remove(paths); if(r.error) console.warn('files', r.error.message); }
+        const { error } = await sb.rpc('rc_delete_post', { pid:id }); if(error) throw error;
+      }
+      RC.pfiles = RC.pfiles.filter(x => x.post_id !== id); RC.posts = RC.posts.filter(x => x.id !== id); return true; }, 'Мэдээ устгагдлаа');
+    if(ok){ closeModal(); render(); } },
+  'rc-hdel': async a => { const id = Number(a.dataset.id), h = RC.hs.find(x => x.id === id); if(!h) return;
+    if(!(rcIsMine(h) || S.admin)) return toast('Зөвхөн илгээгч эсвэл админ устгана', 'bad');
+    if(!await askConfirm(`«${h.subject}» handover-ыг мөр, хавсралт, явцтай нь бүрмөсөн устгах уу? Буцаах боломжгүй.`, 'Устгах')) return;
+    const ok = await run(async () => {
+      if(!DEMO){
+        const paths = [...rcAttsOf(id).map(x => x.path), ...RC.cfiles.filter(x => x.handover_id === id).map(x => x.path), ...RC.ifiles.filter(x => x.handover_id === id).map(x => x.path)].filter(Boolean);
+        if(paths.length){ const r = await sb.storage.from('shift-files').remove(paths); if(r.error) console.warn('files', r.error.message); }
+        const { error } = await sb.rpc('rc_delete_handover', { hid:id }); if(error) throw error;
+      }
+      for(const k of ['atts','acks','hlog','cfiles','items','ifiles']) RC[k] = RC[k].filter(x => x.handover_id !== id);
+      RC.hs = RC.hs.filter(x => x.id !== id); RC.tasks.forEach(t => { if(t.handover_id === id) t.handover_id = null; });
+      return true; }, 'Handover устгагдлаа');
+    if(ok){ closeModal(); render(); } },
   'rc-tf': a => { RC.tf[a.dataset.k] = a.dataset.v; render(); },
   'rc-barch': a => { RC.bArch = a.dataset.v === '1'; render(); },
   'rc-task-new': () => { if(!RC.me) return; openModal({ title:'Ажил даалгах', body:rcTaskForm() }); },
