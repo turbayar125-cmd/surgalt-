@@ -390,7 +390,7 @@ const rcKind = m => m.startsWith('image/') ? 'img' : m.startsWith('video/') ? 'v
 // loadAll() дуусахад дуудагдана: хэрэглэгч ээлж солилтын эрхтэй эсэхийг тогтооно
 async function rcInit(){
   Object.assign(RC, { ready:false, ok:false, missing:false, me:null, members:[], hs:[], atts:[], acks:[], tasks:[], tlog:[], posts:[], pfiles:[], hlog:[], cfiles:[], items:[], ifiles:[], view:'home', files:[], urls:{}, loadedAt:0, loading:false });
-  if(DEMO){ rcSeedDemo(); RC.ok = RC.ready = true; return; }
+  if(DEMO){ rcSeedDemo(); RC.ok = RC.ready = true; RC.memExtra = true; return; }
   const r = await sb.from('rc_members').select('*').eq('email', rcEmail()).maybeSingle();
   if(r.error){ console.warn('rc_members:', r.error.message); RC.missing = true; RC.ready = true; return; }
   RC.ok = true; RC.me = r.data && r.data.active ? r.data : null; RC.ready = true;
@@ -498,6 +498,7 @@ async function rcLoad(){
   for(let i = 0; i < posts.length; i += 200){ const r = await sb.from('rc_post_files').select('*').in('post_id', posts.slice(i, i + 200).map(x => x.id)); if(r.error) throw r.error; pfiles.push(...r.data); }
   Object.assign(RC, { members:m.data, hs:h.data, atts, acks, hlog, cfiles, items, ifiles, tasks, tlog, posts, pfiles, loadedAt:Date.now() });
   const me = m.data.find(x => x.email === rcEmail()); if(me) RC.me = me.active ? me : null;
+  RC.memExtra = !!m.data[0] && 'position' in m.data[0];
 }
 async function rcRefresh(quiet){
   if(RC.loading) return; RC.loading = true;
@@ -612,9 +613,9 @@ function rcTeamHtml(){
   if(team.length < 2) return '';
   const load = m => RC.hs.filter(h => rcSt(h) !== 'completed' && rcIsRecipient(h, m) && h.to_kind === 'person').length + RC.tasks.filter(t => rcTaskOpen(t) && t.to_kind === 'person' && rcLc(t.to_value) === m.email).length;
   const zones = new Map();
-  const isSup = m => /superintendent|manager/i.test(rcProf(m).position || '');
+  const isSup = m => /superintendent|manager|director/i.test(rcProf(m).position || '');
   for(const m of team){ const k = rcLc(m.roster) || '-'; if(!zones.has(k)) zones.set(k, []); zones.get(k).push(m); }
-  const lvl = m => { const p = rcProf(m).position || ''; return /superintendent|manager|менежер/i.test(p) ? 5 : /senior|ахлах/i.test(p) ? 4 : /fixed\s*plant/i.test(p) ? 3 : /planning|төлөвлө/i.test(p) ? 2 : /survey|engineer|инженер/i.test(p) ? 1 : 0; };
+  const lvl = m => { const p = rcProf(m).position || ''; return /director|захирал/i.test(p) ? 6 : /superintendent|manager|менежер/i.test(p) ? 5 : /senior|ахлах/i.test(p) ? 4 : /fixed\s*plant/i.test(p) ? 3 : /planning|төлөвлө/i.test(p) ? 2 : /survey|engineer|инженер/i.test(p) ? 1 : 0; };
   // Дараалал: Manager/Superintendent → Senior → Fixed Plant Engineer → Planning Engineer → бусад инженер, Survey → Shift master г.м.
   for(const l of zones.values()) l.sort((a, b) => lvl(b) - lvl(a) || a.full_name.localeCompare(b.full_name));
   const rank = k => { const i = RC_ZONE_ORDER.indexOf(k); return i < 0 ? (k === '-' ? 99 : 50) : i; };
@@ -629,7 +630,7 @@ function rcTeamHtml(){
   const card = m => { const pr = rcProf(m), l = load(m), self = m.email === me.email, sup = isSup(m);
     return `<div class="rc-pc rc-mp ${self ? 'me' : ''} ${sup ? 'sup' : ''}" data-node="${esc(m.email)}">
       <span class="rc-mp-av">${avatar(pr, 'sm')}<i class="${l ? 'busy' : 'idle'}" title="${l ? l + ' нээлттэй ажил' : 'Нээлттэй ажилгүй'}"></i></span>
-      <span class="rc-mp-t"><b>${esc(m.full_name)}${self ? ' <em>· Та</em>' : ''}</b><small>${sup ? `<span class="rc-sup">${/manager/i.test(pr.position || '') ? 'MGR' : 'SUPT'}</span>` : ''}${esc(pr.position || '—')}${l ? ` · <span class="ld">${l} нээлттэй</span>` : ''}</small></span>
+      <span class="rc-mp-t"><b>${esc(m.full_name)}${self ? ' <em>· Та</em>' : ''}</b><small>${sup ? `<span class="rc-sup">${/director/i.test(pr.position || '') ? 'DIR' : /manager/i.test(pr.position || '') ? 'MGR' : 'SUPT'}</span>` : ''}${esc(pr.position || '—')}${l ? ` · <span class="ld">${l} нээлттэй</span>` : ''}</small></span>
       ${self ? '' : `<span class="rc-mp-a"><button class="rc-ib" data-act="rc-quick" data-k="ho" data-to="${esc(m.email)}" title="Handover илгээх" aria-label="${esc(m.full_name)} руу handover илгээх">${RCI.ho}</button>${RC.hasTasks ? `<button class="rc-ib" data-act="rc-quick" data-k="task" data-to="${esc(m.email)}" title="Ажил даалгах" aria-label="${esc(m.full_name)}-д ажил даалгах">${RCI.task}</button>` : ''}</span>`}</div>`; };
   const flows = rcTeamFlows(team);
   return `<section class="rc-box"><h2>${RCI.members} Миний алба — ${esc(me.dept)} <small>${team.length} хүн · ${flows.length ? flows.length + ' нээлттэй handover замдаа' : 'картаас шууд илгээнэ'}</small></h2>
@@ -757,7 +758,7 @@ function rcProf(m){
       const parts = String(e.full_name || '').trim().split(/\s+/); if(parts.length > 1) RC._pname.set(normKey(parts.slice(1).join(' ') + ' ' + parts[0]), e); } }
   const e = RC._pmail.get(rcLc(m.email)) || RC._pname.get(normKey(m.full_name || ''));
   let h = 0; for(const c of String(m.email || m.full_name || '')) h = (h * 31 + c.charCodeAt(0)) % 9973;
-  return { id:e?.id || h + 1, full_name:m.full_name, photo_url:e?.photo_url || null, position:e?.position || '' };
+  return { id:e?.id || h + 1, full_name:m.full_name, photo_url:m.photo || e?.photo_url || null, position:m.position || e?.position || '' };   // Хэрэглэгчид хэсэгт оруулсан албан тушаал, зураг давуу
 }
 const rcMemberByName = n => RC.members.find(m => m.full_name === n);
 // Хүлээн авагчийн сонголтыг (ээлж/алба/хүн) хадгалах утга болгоно
@@ -1222,6 +1223,9 @@ function rcMemForm(m){
     <div class="field"><label for="rm-name">Овог нэр</label><input class="inp" id="rm-name" name="full_name" required value="${esc(m.full_name || '')}"></div>
     <div class="grid2"><div class="field"><label for="rm-dept">Алба</label><input class="inp" id="rm-dept" name="dept" list="rm-depts" value="${esc(m.dept || '')}" placeholder="BP, CP, MT…"><datalist id="rm-depts">${rcDeptList().map(d => `<option value="${esc(d)}">`).join('')}</datalist></div>
       <div class="field"><label for="rm-roster">Ээлж (Roster)</label><select class="inp" id="rm-roster" name="roster"><option value="">— Ээлжгүй —</option>${[...new Set([...RC_ROSTERS, '7/7', ...(m.roster && !RC_ROSTERS.includes(m.roster) ? [m.roster] : [])])].map(r => `<option value="${esc(r)}" ${r === m.roster ? 'selected' : ''}>Roster ${esc(r)}${r === '7/7' ? ' (өдрийн ээлж)' : ''}</option>`).join('')}</select></div></div>
+    ${RC.memExtra ? `<div class="grid2"><div class="field"><label for="rm-pos">Албан тушаал</label><input class="inp" id="rm-pos" name="position" value="${esc(m.position || '')}" placeholder="${esc(rcProf({ email:m.email, full_name:m.full_name }).position || 'Сургалтын бүртгэлээс авна')}"><small class="faint">Хоосон бол сургалтын ажилтны бүртгэлээс авна</small></div>
+      <div class="field"><span class="lbl-s">Зураг</span><div style="display:flex;gap:10px;align-items:center"><span id="rm-ph-prev">${avatar({ id:1, full_name:m.full_name || '?', photo_url:m.photo || rcProf({ email:m.email, full_name:m.full_name }).photo_url }, 'lg')}</span>
+        <label class="btn btn-sm" style="cursor:pointer">Зураг сонгох<input type="file" accept="image/*" data-rcmphoto hidden></label>${m.photo ? '<button type="button" class="btn btn-sm" data-act="rc-mph-clear">Арилгах</button>' : ''}</div><input type="hidden" name="photo" value="${esc(m.photo || '')}"></div></div>` : ''}
     <div class="field"><label for="rm-role">Эрх</label><select class="inp" id="rm-role" name="role"><option value="member" ${!RC_ROLE[m.role] ? 'selected' : ''}>Ажилтан — өөрт болон албандаа хамаарахыг харна</option><option value="lead" ${m.role === 'lead' ? 'selected' : ''}>Ахлах — бүх албаны handover (нууцлалтайгаас бусад)</option><option value="supervisor" ${m.role === 'supervisor' ? 'selected' : ''}>Хянагч — бүх албаны бүх handover, нууцлалтайг ч</option></select></div>
     <label class="check"><input type="checkbox" name="training_access" ${m.training_access ? 'checked' : ''}> Сургалтын хэсгийг бас харах</label>
     <label class="check"><input type="checkbox" name="active" ${m.active ? 'checked' : ''}> Идэвхтэй (чагтыг авбал нэвтрэх эрх хаагдана, түүх хадгалагдана)</label>
@@ -1332,6 +1336,7 @@ const RC_ACT = {
     else if(st.mute){ try{ localStorage.removeItem('rc_mute'); } catch{} rcChime(); setTimeout(() => rcSpeak(`${RC.me?.full_name || 'Test'} handover`), 1300); toast('Дуут мэдэгдэл асаалаа'); }
     else { try{ localStorage.setItem('rc_mute', '1'); } catch{} toast('Дуут мэдэгдэл унтраалаа'); }
     render(); },
+  'rc-mph-clear': a => { const f = a.closest('form'); f.photo.value = ''; $('#rm-ph-prev').innerHTML = avatar({ id:1, full_name:f.full_name.value || '?' }, 'lg'); a.remove(); },
   'rc-tf': a => { RC.tf[a.dataset.k] = a.dataset.v; render(); },
   'rc-barch': a => { RC.bArch = a.dataset.v === '1'; render(); },
   'rc-task-new': () => { if(!RC.me) return; openModal({ title:'Ажил даалгах', body:rcTaskForm() }); },
@@ -1435,7 +1440,8 @@ const RC_FORMS = {
     const email = f.email.value.trim().toLowerCase();
     if(f.is_new.value && RC.members.some(m => m.email === email)) return toast('Энэ имэйл бүртгэлтэй байна', 'bad');
     const row = { email, full_name:f.full_name.value.trim(), dept:f.dept.value.trim() || null, roster:f.roster.value.trim().replace(/^roster\s*/i, '') || null,
-      role:f.role.value, training_access:f.training_access.checked, active:f.active.checked, ...(f.is_new.value ? { added_by:rcEmail() } : {}) };
+      role:f.role.value, training_access:f.training_access.checked, active:f.active.checked, ...(f.is_new.value ? { added_by:rcEmail() } : {}),
+      ...(RC.memExtra && f.position ? { position:f.position.value.trim() || null, photo:f.photo.value || null } : {}) };
     if(await run(() => rcUpsert([row]), 'Хадгалагдлаа')){ closeModal(); render(); }
   },
   'rc-bulk': async f => {
@@ -1491,6 +1497,11 @@ document.addEventListener('change', ev => {
   if('rcshift' in t.dataset && t.value){ const due = $('#rc-due'); if(due && due.dataset.rcdue === 'auto'){ const v = addDays(t.value, RC_DUE_DAYS); due.value = v < todayStr() ? todayStr() : v; } }
   if('rcdue' in t.dataset){ t.dataset.rcdue = 'manual'; const hh = $('#rc-due-h'); if(hh) hh.textContent = 'Гараар өөрчилсөн'; }
   if(t.name === 'to_value' && t.closest('.rc-ppw')){ const w = t.closest('.rc-ppw'); w.classList.add('picked'); const q = w.querySelector('[data-rcpp]'); if(q && q.value){ q.value = ''; w.querySelectorAll('.rc-pp-i').forEach(l => { l.hidden = false; }); } }
+  if('rcmphoto' in t.dataset && t.files?.[0]){ const fl = t.files[0], f = t.closest('form');
+    (async () => { try{ const bmp = await createImageBitmap(fl), sz = 240, side = Math.min(bmp.width, bmp.height), sx = (bmp.width - side) / 2, sy = Math.max(0, (bmp.height - side) * .2);
+      const c = document.createElement('canvas'); c.width = c.height = sz; c.getContext('2d').drawImage(bmp, sx, sy, side, side, 0, 0, sz, sz);
+      const url = c.toDataURL('image/jpeg', .85); f.photo.value = url; $('#rm-ph-prev').innerHTML = avatar({ id:1, full_name:'', photo_url:url }, 'lg'); }
+      catch(e){ toast('Зургийг уншиж чадсангүй', 'bad'); } })(); }
   if('rcrdept' in t.dataset){ const box = t.parentElement; box.querySelectorAll('.rc-rp input').forEach(r => { r.value = t.value + '|' + r.dataset.r;
       const n = rcRosterN(t.value, r.dataset.r), mine = rcLc(RC.me?.roster) === rcLc(r.dataset.r) && rcLc(RC.me?.dept) === rcLc(t.value);
       r.parentElement.querySelector('[data-rcrn]').textContent = n + ' хүн' + (mine ? ' · миний ээлж' : ''); }); }
