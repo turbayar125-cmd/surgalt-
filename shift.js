@@ -549,7 +549,25 @@ async function rcWatchTick(){
   } catch(e){ console.warn('watch', e); }
   finally{ RC.watchBusy = false; }
 }
-function rcWatchStart(){ if(RC.watchT || DEMO) return; rcWatchTick(); RC.watchT = setInterval(rcWatchTick, 30000); }
+// ---------- Утас руу PUSH (сайт хаалттай байсан ч) ----------
+const RC_VAPID = 'BFoZKAGMjITBRYe3Agq99I33JobkRpTWgacUW44wvxWhhoCrsQn3Lw2kbilJGN8DGGYtA2QFOc3Jww4-bCNCrvk';
+const rcIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const rcStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const rcPushOk = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const rcB64 = s => { const p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+async function rcPushSubscribe(quiet){
+  if(DEMO || !sb || !RC.me || !rcPushOk() || Notification.permission !== 'granted') return false;
+  try{
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if(!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey:rcB64(RC_VAPID) });
+    const j = sub.toJSON();
+    const { error } = await sb.from('rc_push_subs').upsert({ email:rcEmail(), endpoint:j.endpoint, p256dh:j.keys.p256dh, auth:j.keys.auth, ua:navigator.userAgent.slice(0, 200) }, { onConflict:'endpoint' });
+    if(error) throw error;
+    return true;
+  } catch(e){ console.warn('push', e); if(!quiet) toast('Утасны мэдэгдлийг бүртгэж чадсангүй: ' + (e.message || e), 'bad'); return false; }
+}
+function rcWatchStart(){ if(RC.watchT || DEMO) return; setTimeout(() => rcPushSubscribe(true), 3000); rcWatchTick(); RC.watchT = setInterval(rcWatchTick, 30000); }
 function rcNotifState(){
   const can = 'Notification' in window, p = can ? Notification.permission : 'denied', mute = rcMuted();
   return { can, p, mute, label: mute ? 'Мэдэгдэл: унтраалттай' : p === 'granted' ? 'Мэдэгдэл, дуу: асаалттай' : 'Мэдэгдэл асаах' };
@@ -690,7 +708,8 @@ function rcHome(){
   return `<div class="rc-top"><div><h1>Сайн байна уу${first ? ', ' + first : ''}!</h1>
       <p>${me?.dept ? `<span class="rc-tag">${esc(me.dept)} алба</span>` : ''}${me?.roster ? `<span class="rc-tag">Roster ${esc(me.roster)}</span>` : ''}${RC_ROLE[me?.role] ? `<span class="rc-tag">${RC_ROLE[me.role]}</span>` : ''} ${fmtDate(todayStr())}, ${dayName} · Өөр ээлж, нэг баг.</p></div>
     ${me ? `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-w" data-act="rc-nav" data-v="new">${RCI.new} Handover илгээх</button>${RC.hasTasks ? `<button class="btn btn-o" data-act="rc-task-new">${RCI.task} Ажил даалгах</button>` : ''}</div>` : ''}</div>
-  ${(() => { const st = rcNotifState(); return !DEMO && st.can && st.p === 'default' && !st.mute ? `<div class="rc-alert rc-notif-ask">${RCI.bell}<span style="flex:1"><b>Handover ирэхэд дуугарч, дэлгэцэнд мэдэгдэх үү?</b> Сайт нээлттэй (өөр цонхонд ч) байх үед ажиллана.</span><button class="btn btn-sm btn-primary" data-act="rc-notif">Мэдэгдэл асаах</button></div>` : ''; })()}
+  ${(() => { const st = rcNotifState(); return !DEMO && st.can && st.p === 'default' && !st.mute ? `<div class="rc-alert rc-notif-ask">${RCI.bell}<span style="flex:1"><b>Handover ирэхэд мэдэгдэх үү?</b> Утсанд апп болгож суулгасан бол сайт хаалттай байсан ч утсанд мэдэгдэл ирнэ.</span><button class="btn btn-sm btn-primary" data-act="rc-notif">Мэдэгдэл асаах</button></div>`
+    : !DEMO && rcIOS() && !rcStandalone() ? `<div class="rc-alert rc-notif-ask">${RCI.bell}<span style="flex:1"><b>iPhone-д мэдэгдэл авах:</b> Safari-ийн доод хэсгийн Share (⬆) → «Add to Home Screen» дарж апп болгоод, тэр апп-аас нэвтэрч «Мэдэгдэл асаах»-ыг дарна.</span></div>` : ''; })()}
   ${rcItemAlert()}
   <div class="rc-2">
     <section class="rc-box"><h2>${RCI.in} Надад ирсэн ажил <small>— хийгээд хаах хүсэлт илгээнэ</small></h2>
@@ -970,6 +989,7 @@ async function rcSend(f){
     }
     failed.push(...await rcUploadAll(String(h.id), 'rc_attachments', 'handover_id', h.id, RC.atts, btn));
     // Хүнд шууд илгээсэн бол тухайн хүний имэйл рүү мэдэгдэл (алдаа гарсан ч handover хадгалагдсан хэвээр)
+    if(!DEMO) try{ const r = await sb.rpc('rc_push_handover', { hid:h.id }); if(r.error) console.warn('push', r.error.message); } catch(e){ console.warn('push', e); }
     if(!DEMO && kind === 'person') try{ const r = await sb.rpc('rc_notify_handover', { hid:h.id }); if(r.error) console.warn('notify', r.error.message); else RC.mailed = r.data === 'sent'; } catch(e){ console.warn('notify', e); }
   } catch(e){ console.error(e); btn.disabled = false; btn.textContent = 'Илгээх'; return toast(errMsg(e), 'bad'); }
   RC.files = []; RC.newIt = {}; RC.view = 'out'; render(); window.scrollTo(0, 0);
@@ -1447,7 +1467,8 @@ const RC_ACT = {
   'rc-task': a => rcShowTask(Number(a.dataset.id)),
   'rc-df': a => { const f = RC.df || (RC.df = { dept:'', st:'open', conf:false }); const k = a.dataset.k, v = a.dataset.v; if(k === 'conf') f.conf = !!v; else if(k === 'dept') f.dept = f.dept === v ? '' : v; else f[k] = v; render(); },
   'rc-notif': async () => { const st = rcNotifState();
-    if(st.can && st.p === 'default'){ const r = await Notification.requestPermission(); try{ localStorage.removeItem('rc_mute'); } catch{} rcChime(); setTimeout(() => rcSpeak(`${RC.me?.full_name || 'Test'} handover`), 1300); toast(r === 'granted' ? 'Мэдэгдэл асаалаа — handover ирэхэд дуугарч, илгээгчийн нэрийг хэлж, дэлгэцэнд гарна' : 'Хөтөч мэдэгдэл зөвшөөрөөгүй — зөвхөн дуу, сайт дээрх мэдэгдэл ажиллана'); }
+    if(rcIOS() && !rcStandalone()) return toast('iPhone дээр: Safari → Share → «Add to Home Screen» дарж апп болгоод, тэр апп-аас мэдэгдлээ асаана уу');
+    if(st.can && st.p === 'default'){ const r = await Notification.requestPermission(); try{ localStorage.removeItem('rc_mute'); } catch{} if(r === 'granted') rcPushSubscribe(); rcChime(); setTimeout(() => rcSpeak(`${RC.me?.full_name || 'Test'} handover`), 1300); toast(r === 'granted' ? 'Мэдэгдэл асаалаа — handover ирэхэд дуугарч, илгээгчийн нэрийг хэлж, дэлгэцэнд гарна' : 'Хөтөч мэдэгдэл зөвшөөрөөгүй — зөвхөн дуу, сайт дээрх мэдэгдэл ажиллана'); }
     else if(st.mute){ try{ localStorage.removeItem('rc_mute'); } catch{} rcChime(); setTimeout(() => rcSpeak(`${RC.me?.full_name || 'Test'} handover`), 1300); toast('Дуут мэдэгдэл асаалаа'); }
     else { try{ localStorage.setItem('rc_mute', '1'); } catch{} toast('Дуут мэдэгдэл унтраалаа'); }
     render(); },

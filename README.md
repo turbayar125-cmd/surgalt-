@@ -139,3 +139,10 @@ select status, return_message, start_time from cron.job_run_details order by sta
   1. Authentication → URL Configuration: Site URL = `https://otpclicenses.mn`, Redirect URLs-д `https://otpclicenses.mn/**` нэмнэ.
   2. Authentication → Emails → SMTP Settings: Enable custom SMTP — Host `smtp.resend.com`, Port `465`, Username `resend`, Password = Resend API түлхүүр, Sender `noreply@otpclicenses.mn`.
   3. Authentication → Emails → Templates → Reset Password: гарчиг, текстийг монголоор сольж болно.
+
+## Утас руу push мэдэгдэл (апп болгосон үед)
+
+- `sw.js` — service worker (мэдэгдэл үзүүлэх, дарахад handover нээх).
+- `supabase/functions/push/index.ts` — Supabase Edge Function «push» (web-push). Secrets: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `PUSH_SECRET`. «Verify JWT» унтраалттай.
+- Vault: `push_fn_url` = `https://<project>.supabase.co/functions/v1/push`, `push_secret` = PUSH_SECRET.
+- Утсан дээр: нүүр дэлгэцэнд нэмэх (iPhone: Safari → Share → Add to Home Screen; iOS 16.4+), апп-аас нэвтэрч «Мэдэгдэл асаах».
