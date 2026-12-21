@@ -15,7 +15,7 @@ const RC_EXT_MIME = { pdf:'application/pdf', txt:'text/plain', doc:'application/
   pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation', jpg:'image/jpeg', jpeg:'image/jpeg', png:'image/png', webp:'image/webp',
   gif:'image/gif', heic:'image/heic', heif:'image/heif', mp4:'video/mp4', mov:'video/quicktime', webm:'video/webm', '3gp':'video/3gpp' };
 
-const RC = { ready:false, ok:false, missing:false, me:null, members:[], hs:[], atts:[], acks:[], tasks:[], tlog:[], posts:[], pfiles:[],
+const RC = { ready:false, ok:false, missing:false, me:null, members:[], hs:[], atts:[], acks:[], tasks:[], tlog:[], posts:[], pfiles:[], reacts:[], cmts:[], cdraft:{}, cOpen:{},
   hasTasks:true, hasBoard:true, hlog:[], cfiles:[], items:[], ifiles:[], newIt:{}, itF:'all', ivF:{ scope:'me', st:'todo' }, inF:'open', outF:'open', view:'home', files:[], inAll:false, tf:{ scope:'mine', st:'open' }, bArch:false,
   hf:{ q:'', kind:'all', from:'', to:'' }, urls:{}, loadedAt:0, loading:false, demoId:100 };
 const RC_TST = { new:'Open', doing:'Open · Хийгдэж байна', review:'Хаах хүсэлт', done:'Completed', cancelled:'Цуцалсан' };
@@ -117,6 +117,93 @@ RCI.depts = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke=
 .rc-post{display:flex;flex-direction:column;gap:8px}
 .rc-post.pinned{border-color:#e0a100;box-shadow:inset 3px 0 0 #e0a100}
 .rc-post .bd{white-space:pre-wrap;overflow-wrap:anywhere}
+/* ===== Information Board — Facebook маяг ===== */
+.fb-wrap{max-width:680px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+.fb-feed{display:flex;flex-direction:column;gap:14px}
+.fb-comp,.fb-post{background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.fb-comp{padding:12px 14px 6px}
+.fb-comp-top{display:flex;gap:10px;align-items:center;padding-bottom:10px;border-bottom:1px solid var(--line-2)}
+.fb-comp-in{flex:1;text-align:left;border:0;border-radius:999px;background:var(--surface-2);color:var(--muted);padding:11px 16px;font:inherit;font-size:15px;cursor:pointer}
+.fb-comp-in:hover{filter:brightness(.97)}
+.fb-comp-act{display:flex;gap:4px;padding-top:4px}
+.fb-comp-act button,.fb-act{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;border:0;background:none;border-radius:8px;padding:9px 6px;font:inherit;font-weight:600;color:var(--muted);cursor:pointer}
+.fb-comp-act button:hover,.fb-act:hover{background:var(--surface-2)}
+.fb-post{padding:12px 0 4px;overflow:hidden}
+.fb-post.pinned{border-color:#e0a100}
+.fb-h{display:flex;gap:10px;align-items:flex-start;padding:0 16px}
+.fb-who{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center}
+.fb-who>b{font-size:15px}
+.fb-sub{flex-basis:100%;display:flex;gap:4px;align-items:center;font-size:12.5px;color:var(--muted)}
+.fb-menu{position:relative}
+.fb-menu>summary{list-style:none;cursor:pointer;width:34px;height:34px;display:grid;place-items:center;border-radius:50%;font-size:20px;color:var(--muted);line-height:1}
+.fb-menu>summary::-webkit-details-marker{display:none}
+.fb-menu>summary:hover{background:var(--surface-2)}
+.fb-menu>div{position:absolute;right:0;top:38px;z-index:5;min-width:200px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:6px;display:flex;flex-direction:column}
+.fb-menu>div button{border:0;background:none;text-align:left;padding:9px 10px;border-radius:6px;font:inherit;cursor:pointer;color:var(--text)}
+.fb-menu>div button:hover{background:var(--surface-2)}
+.fb-menu>div button.bad{color:var(--bad)}
+.fb-title{padding:10px 16px 0;font-weight:700;font-size:16px}
+.fb-text{padding:8px 16px 4px;white-space:normal;overflow-wrap:anywhere;font-size:15px;line-height:1.45}
+.fb-text.big{font-size:22px;line-height:1.3;padding:14px 16px 10px}
+.fb-gal{display:grid;gap:3px;margin-top:10px;background:var(--line-2)}
+.fb-gal.g1{grid-template-columns:1fr}
+.fb-gal.g2{grid-template-columns:1fr 1fr}
+.fb-gal.g3{grid-template-columns:2fr 1fr;grid-template-rows:1fr 1fr}
+.fb-gal.g3 .fb-cell:first-child{grid-row:span 2}
+.fb-gal.g4{grid-template-columns:1fr 1fr}
+.fb-cell{position:relative;display:block;border:0;padding:0;margin:0;background:#111;cursor:zoom-in;overflow:hidden;min-height:0}
+.fb-gal.g1 .fb-cell img,.fb-gal.g1 .fb-cell video{width:100%;max-height:620px;object-fit:contain;display:block;background:#111}
+.fb-gal:not(.g1) .fb-cell{aspect-ratio:1}
+.fb-gal.g3 .fb-cell{aspect-ratio:auto;height:100%}
+.fb-gal.g3{height:min(420px,70vw)}
+.fb-gal:not(.g1) img,.fb-gal:not(.g1) video{width:100%;height:100%;object-fit:cover;display:block}
+.fb-more{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.5);color:#fff;font-size:30px;font-weight:700}
+.fb-docs{padding:8px 16px 0}
+.fb-stats{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 16px 8px;font-size:14px;color:var(--muted)}
+.fb-rs{display:flex;align-items:center;gap:6px;cursor:default}
+.fb-ri{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--surface);font-size:13px;margin-right:-8px;box-shadow:0 0 0 2px var(--surface)}
+.fb-rs>span:last-child{margin-left:8px}
+.fb-ccount,.fb-cmore{border:0;background:none;color:var(--muted);font:inherit;font-size:14px;cursor:pointer;padding:0}
+.fb-ccount:hover,.fb-cmore:hover{text-decoration:underline}
+.fb-acts{display:flex;gap:4px;margin:0 12px;padding:2px 0;border-top:1px solid var(--line-2);border-bottom:1px solid var(--line-2)}
+.fb-act .e{font-size:17px;line-height:1;filter:grayscale(1) opacity(.75)}
+.fb-act.on .e{filter:none}
+.fb-act.on{color:#1877f2}.fb-act.on.k-love{color:#f33e58}.fb-act.on.k-angry{color:#e9710f}.fb-act.on.k-haha,.fb-act.on.k-wow,.fb-act.on.k-sad{color:#f7b125}
+.fb-rw{position:relative;flex:1;display:flex}
+.fb-pick{position:absolute;left:4px;bottom:calc(100% + 6px);display:flex;gap:2px;padding:5px 7px;border-radius:999px;background:var(--surface);box-shadow:0 6px 24px rgba(0,0,0,.22);opacity:0;visibility:hidden;transform:translateY(8px) scale(.9);transform-origin:left bottom;transition:.18s;z-index:6}
+.fb-pick button{border:0;background:none;font-size:28px;line-height:1;padding:2px;cursor:pointer;transition:transform .12s}
+.fb-pick button:hover{transform:scale(1.3) translateY(-4px)}
+@media (hover:hover){.fb-rw:hover .fb-pick{opacity:1;visibility:visible;transform:none;transition-delay:.35s}}
+.fb-rw.open .fb-pick{opacity:1;visibility:visible;transform:none}
+.fb-cs{display:flex;flex-direction:column;gap:8px;padding:10px 16px 10px}
+.fb-cmore{align-self:flex-start;font-weight:600}
+.fb-c{display:flex;gap:8px;align-items:flex-start}
+.fb-cw{min-width:0;max-width:calc(100% - 40px)}
+.fb-cb{background:var(--surface-2);border-radius:16px;padding:7px 12px;display:flex;flex-direction:column;overflow-wrap:anywhere;font-size:14px}
+.fb-cb b{font-size:13px}
+.fb-cm{display:flex;gap:12px;padding:3px 12px 0;font-size:12px;color:var(--muted)}
+.fb-cm button{border:0;background:none;padding:0;font:inherit;font-weight:600;color:var(--muted);cursor:pointer}
+.fb-cm button:hover{text-decoration:underline}
+.fb-cf{display:flex;gap:8px;align-items:flex-end}
+.fb-cf textarea{flex:1;resize:none;border-radius:18px;background:var(--surface-2);border-color:transparent;padding:8px 14px;min-height:36px;max-height:160px;font-size:14px;line-height:1.4}
+.fb-send{border:0;background:none;color:#1877f2;padding:7px;border-radius:50%;cursor:pointer;display:grid;place-items:center}
+.fb-send:hover{background:var(--surface-2)}
+.fb-new .fb-h{padding:0}
+.fb-new .rc-seg{flex-wrap:wrap}
+.fb-ta{border:0;font-size:18px;resize:vertical;padding:6px 2px;min-height:120px;box-shadow:none !important}
+.fb-addbar{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:10px;padding:6px 10px}
+.fb-addbar>span{flex:1;font-weight:600;font-size:14px}
+.fb-addb{width:38px;height:38px;display:grid;place-items:center;border-radius:50%;cursor:pointer;font-size:21px}
+.fb-addb:hover{background:var(--surface-2)}
+.fb-postbtn{width:100%;justify-content:center;padding:10px}
+.rc-fthumb{width:44px;height:44px;object-fit:cover;border-radius:6px;flex:none}
+.fb-thumbs:empty{display:none}
+.fb-lb{position:relative;background:#111;border-radius:10px;display:grid;place-items:center;min-height:300px}
+.fb-lb img{max-width:100%;max-height:78vh;display:block}
+.fb-lbn{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.85);font-size:28px;line-height:1;cursor:pointer}
+.fb-lbn.prev{left:10px}.fb-lbn.next{right:10px}
+.fb-lbc{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);color:#fff;font-size:13px;background:rgba(0,0,0,.5);padding:2px 10px;border-radius:999px}
+@media (max-width:760px){.fb-wrap{margin:0 -6px}.fb-comp,.fb-post{border-radius:10px}.fb-text.big{font-size:20px}}
 .rc-tlog{display:flex;flex-direction:column;gap:6px;border-left:2px solid var(--line);padding-left:12px}
 .rc-tlog div{font-size:13.5px}
 .chip-hi{background:var(--bad-soft);color:var(--bad)}
@@ -482,7 +569,7 @@ const rcKind = m => m.startsWith('image/') ? 'img' : m.startsWith('video/') ? 'v
 /* ---------- ачаалах ---------- */
 // loadAll() дуусахад дуудагдана: хэрэглэгч ээлж солилтын эрхтэй эсэхийг тогтооно
 async function rcInit(){
-  Object.assign(RC, { ready:false, ok:false, missing:false, me:null, members:[], hs:[], atts:[], acks:[], tasks:[], tlog:[], posts:[], pfiles:[], hlog:[], cfiles:[], items:[], ifiles:[], view:'home', files:[], urls:{}, loadedAt:0, loading:false });
+  Object.assign(RC, { ready:false, ok:false, missing:false, me:null, members:[], hs:[], atts:[], acks:[], tasks:[], tlog:[], posts:[], pfiles:[], reacts:[], cmts:[], cdraft:{}, cOpen:{}, hlog:[], cfiles:[], items:[], ifiles:[], view:'home', files:[], urls:{}, loadedAt:0, loading:false });
   if(DEMO){ rcSeedDemo(); RC.ok = RC.ready = true; RC.memExtra = true; return; }
   const r = await sb.from('rc_members').select('*').eq('email', rcEmail()).maybeSingle();
   if(r.error){ console.warn('rc_members:', r.error.message); RC.missing = true; RC.ready = true; return; }
@@ -539,16 +626,17 @@ function rcNotify(h){
 // rc_ver байхгүй (SQL ажиллаагүй) бол 5 минут тутам л бүрэн шинэчилнэ.
 async function rcStamp(){
   if(RC.noVer) return null;
-  const r = await sb.from('rc_ver').select('v').eq('id', 1).maybeSingle();
+  const r = await sb.from('rc_ver').select('*').eq('id', 1).maybeSingle();
   if(r.error){ RC.noVer = true; return null; }
-  return r.data?.v ?? 0;
+  return { v:r.data?.v ?? 0, b:r.data?.b ?? 0 };
 }
 async function rcMaybeRefresh(){
   if(S.module !== 'shift' || !(RC.loadedAt > 0) || document.visibilityState !== 'visible') return;
   const v = await rcStamp();
   if(v == null){ if(Date.now() - RC.loadedAt > 300000) await rcRefresh(true); return; }
-  if(RC.ver == null){ RC.ver = v; return; }
-  if(v !== RC.ver){ RC.ver = v; await rcRefresh(true); }
+  if(!RC.ver){ RC.ver = v; return; }
+  if(v.v !== RC.ver.v){ RC.ver = v; await rcRefresh(true); }
+  else if(v.b !== RC.ver.b){ RC.ver = v; await rcRefreshBoard(); }
 }
 async function rcWatchTick(){
   if(DEMO || !sb || !RC.me || RC.watchBusy) return; RC.watchBusy = true;
@@ -614,19 +702,36 @@ async function rcLoad(){
   }
   // Task, Board (shift_setup.sql-ийн шинэ хэсэг ажиллаагүй бол нуугдана)
   const missing = e => e && /rc_tasks|rc_posts|rc_task_log|rc_post_files|schema cache|does not exist/i.test(e.message || '');
-  const [t, po] = await Promise.all([
-    sb.from('rc_tasks').select('*').order('created_at', { ascending:false }).limit(2000),
-    sb.from('rc_posts').select('*').order('created_at', { ascending:false }).limit(500)
-  ]);
-  RC.hasTasks = !missing(t.error); RC.hasBoard = !missing(po.error);
-  if(t.error && RC.hasTasks) throw t.error; if(po.error && RC.hasBoard) throw po.error;
-  const tasks = t.data || [], posts = po.data || [], tlog = [], pfiles = [];
+  const t = await sb.from('rc_tasks').select('*').order('created_at', { ascending:false }).limit(2000);
+  RC.hasTasks = !missing(t.error);
+  if(t.error && RC.hasTasks) throw t.error;
+  const tasks = t.data || [], tlog = [];
   for(let i = 0; i < tasks.length; i += 200){ const r = await sb.from('rc_task_log').select('*').in('task_id', tasks.slice(i, i + 200).map(x => x.id)); if(r.error) throw r.error; tlog.push(...r.data); }
-  for(let i = 0; i < posts.length; i += 200){ const r = await sb.from('rc_post_files').select('*').in('post_id', posts.slice(i, i + 200).map(x => x.id)); if(r.error) throw r.error; pfiles.push(...r.data); }
-  if(ver0 != null) RC.ver = ver0;
-  Object.assign(RC, { members:m.data, hs:h.data, atts, acks, hlog, cfiles, items, ifiles, tasks, tlog, posts, pfiles, loadedAt:Date.now() });
+  await rcLoadBoard();
+  if(ver0) RC.ver = ver0;
+  Object.assign(RC, { members:m.data, hs:h.data, atts, acks, hlog, cfiles, items, ifiles, tasks, tlog, loadedAt:Date.now() });
   const me = m.data.find(x => x.email === rcEmail()); if(me) RC.me = me.active ? me : null;
   RC.memExtra = !!m.data[0] && 'position' in m.data[0];
+}
+// Самбар (мэдээ, файл, reaction, сэтгэгдэл)-ыг тусад нь ачаална — like дарахад бүх өгөгдлийг дахин татахгүй
+async function rcLoadBoard(){
+  const missing = e => e && /rc_posts|rc_post_files|schema cache|does not exist/i.test(e.message || '');
+  const po = await sb.from('rc_posts').select('*').order('created_at', { ascending:false }).limit(500);
+  RC.hasBoard = !missing(po.error); if(po.error && RC.hasBoard) throw po.error;
+  const posts = po.data || [], pfiles = [], reacts = [], cmts = []; let social = true;
+  for(let i = 0; i < posts.length; i += 200){ const ids = posts.slice(i, i + 200).map(x => x.id);
+    const [f, r, c] = await Promise.all([sb.from('rc_post_files').select('*').in('post_id', ids), sb.from('rc_post_reacts').select('post_id,email,name,kind,created_at').in('post_id', ids), sb.from('rc_post_comments').select('*').in('post_id', ids).order('created_at')]);
+    if(f.error) throw f.error; pfiles.push(...f.data);
+    if(r.error || c.error) social = false; else { reacts.push(...r.data); cmts.push(...c.data); } }
+  Object.assign(RC, { posts, pfiles, reacts, cmts, social });
+}
+// Хэрэглэгч сэтгэгдэл бичиж байхад дэлгэцийг дахин зурахгүй (бичсэн нь арилахгүй)
+const rcTyping = () => { const a = document.activeElement; return !!(a && a.dataset && 'rccmt' in a.dataset && a.value.trim()); };
+async function rcRefreshBoard(){
+  if(RC.loading) return; RC.loading = true;
+  try{ await rcLoadBoard(); } catch(e){ console.warn('board', e); }
+  RC.loading = false;
+  if(S.module === 'shift' && !$('#modal-root').innerHTML && RC.view !== 'new' && !rcTyping()) render();
 }
 async function rcRefresh(quiet){
   if(RC.loading) return; RC.loading = true;
@@ -634,7 +739,7 @@ async function rcRefresh(quiet){
   RC.loading = false;
   if(RC.loadedAt > 0 && RC.me && !RC._warned){ RC._warned = true; const st = rcItemStats('me');
     if(st.late) setTimeout(() => toast(`Танд ${st.todo} ажил үлдсэн — ${st.late} нь хугацаа хэтэрсэн`, 'bad'), 600); }
-  if(S.module === 'shift' && !(quiet && ($('#modal-root').innerHTML || RC.view === 'new'))) render();
+  if(S.module === 'shift' && !(quiet && ($('#modal-root').innerHTML || RC.view === 'new' || rcTyping()))) render();
 }
 function rcOpen(){
   if(RC.missing){ toast(S.admin ? 'Ээлж солилтын сан тохируулаагүй байна. Supabase SQL Editor дээр shift_setup.sql-ийг ажиллуулна уу.' : 'Ээлж солилтын хэсэг тохируулагдаж байна. Удахгүй нээгдэнэ.', 'bad'); return; }
@@ -942,7 +1047,7 @@ function rcNew(){
     <div class="m-foot"><button class="btn btn-primary rc-big" type="submit" id="rc-send" style="min-width:200px">Илгээх</button></div>
   </form>`;
 }
-function rcFileChips(){ return RC.files.map((f, i) => `<span class="rc-fchip"><span title="${esc(f.name)}">${esc(f.name)} · ${rcSize(f.size)}</span><button type="button" data-act="rc-unfile" data-i="${i}" aria-label="${esc(f.name)} хасах">×</button></span>`).join(''); }
+function rcFileChips(){ return RC.files.map((f, i) => `<span class="rc-fchip">${/^image\//.test(f.type || '') ? `<img class="rc-fthumb" alt="" src="${f._u || (f._u = URL.createObjectURL(f))}">` : ''}<span title="${esc(f.name)}">${esc(f.name)} · ${rcSize(f.size)}</span><button type="button" data-act="rc-unfile" data-i="${i}" aria-label="${esc(f.name)} хасах">×</button></span>`).join(''); }
 function rcAddFiles(list){
   for(const f of list){
     const m = rcMime(f), kind = rcKind(m), squeezable = kind === 'img' && /jpe?g|png|webp|bmp/.test(m);
@@ -1203,40 +1308,102 @@ function rcPostRow(p){
   return `<button class="rc-row" data-act="rc-nav" data-v="board"><span><span class="t">${esc(p.title)}</span><br><span class="m">${rcWho(p.author_name, p.author_dept, p.author_roster)} → <b>${esc(p.aud_label || 'Бүх хэрэглэгч')}</b> · ${rcTime(p.created_at)}</span></span>
     <span class="r"><span class="chip chip-plain">Мэдээлэл</span>${rcPfilesOf(p.id).length ? `<span class="chip chip-plain">${RCI.clip} ${rcPfilesOf(p.id).length}</span>` : ''}${p.archived ? '<span class="chip chip-none">Архив</span>' : ''}</span></button>`;
 }
+const RC_REACTS = [['like','👍','Таалагдлаа'],['love','❤️','Хайртай'],['haha','😆','Инээдтэй'],['wow','😮','Гайхалтай'],['sad','😢','Гунигтай'],['angry','😡','Уурласан']];
+const RC_RK = Object.fromEntries(RC_REACTS.map(r => [r[0], r]));
+const rcReactsOf = id => RC.reacts.filter(r => r.post_id === id);
+const rcCmtsOf = id => RC.cmts.filter(c => c.post_id === id).sort((a, b) => a.created_at.localeCompare(b.created_at));
+const rcFirst = n => String(n || '').trim().split(/\s+/)[0] || '';
+function rcAgo(iso){
+  const m = Math.floor((Date.now() - new Date(iso)) / 60000);
+  if(m < 1) return 'Дөнгөж сая'; if(m < 60) return m + ' мин'; if(m < 1440) return Math.floor(m / 60) + ' цаг';
+  if(m < 7 * 1440) return Math.floor(m / 1440) + ' өдөр'; return rcTime(iso);
+}
+const rcPersonProf = (email, name) => rcProf(RC.members.find(m => rcLc(m.email) === rcLc(email)) || { email, full_name:name });
+const RC_GLOBE = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg>';
+const RC_GROUP = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20a7 7 0 0 1 14 0M16 4a3.5 3.5 0 0 1 0 7M18 20a7 7 0 0 0-3-5.7"/></svg>';
+// Facebook маягийн зургийн цомог: 1, 2, 3 (нэг том + хоёр), 4+ (2×2, «+N»)
+function rcGallery(list, pid){
+  const n = list.length, show = list.slice(0, n > 4 ? 4 : n);
+  const cell = (a, i) => { const p = esc(a.path), more = i === 3 && n > 4 ? `<span class="fb-more">+${n - 4}</span>` : '';
+    if(rcKind(a.mime || '') === 'vid') return `<div class="fb-cell"><video controls preload="metadata" playsinline data-rc-src="${p}"></video>${more}</div>`;
+    return `<button type="button" class="fb-cell" data-act="rc-lb" data-pid="${pid}" data-i="${i}" aria-label="Зураг томоор харах"><img alt="${esc(a.name)}" data-rc-src="${p}" loading="lazy">${more}</button>`; };
+  return `<div class="fb-gal g${Math.min(n, 4)}">${show.map(cell).join('')}</div>`;
+}
+function rcSocial(p){
+  if(!RC.social) return '';
+  const rs = rcReactsOf(p.id), cs = rcCmtsOf(p.id), me = rcEmail(), my = rs.find(r => rcLc(r.email) === me);
+  const cnt = {}; for(const r of rs) cnt[r.kind] = (cnt[r.kind] || 0) + 1;
+  const top = Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k]) => `<span class="fb-ri">${RC_RK[k]?.[1] || '👍'}</span>`).join('');
+  const names = rs.map(r => `${RC_RK[r.kind]?.[1] || ''} ${r.name || r.email}`).join('\n');
+  const others = my ? rs.length - 1 : rs.length;
+  const label = !rs.length ? '' : my ? (others ? `Та болон ${others} хүн` : 'Та') : String(rs.length);
+  const open = RC.cOpen[p.id], shown = open || cs.length <= 2 ? cs : cs.slice(-2);
+  const cmt = c => { const pr = rcPersonProf(c.author_email, c.author_name), mine = rcLc(c.author_email) === me;
+    return `<div class="fb-c">${avatar(pr, 'sm')}<div class="fb-cw"><div class="fb-cb"><b>${esc(c.author_name || c.author_email)}</b><span>${linkify(c.body)}</span></div>
+      <div class="fb-cm"><span title="${rcTime(c.created_at)}">${rcAgo(c.created_at)}</span>${mine || S.admin ? `<button type="button" data-act="rc-cdel" data-id="${c.id}">Устгах</button>` : ''}</div></div></div>`; };
+  const myK = my && RC_RK[my.kind];
+  return `<div class="fb-soc" data-soc="${p.id}">
+    ${rs.length || cs.length ? `<div class="fb-stats">${rs.length ? `<span class="fb-rs" title="${esc(names)}">${top}<span>${label}</span></span>` : '<span></span>'}${cs.length ? `<button type="button" class="fb-ccount" data-act="rc-copen" data-id="${p.id}">${cs.length} сэтгэгдэл</button>` : ''}</div>` : ''}
+    ${RC.me ? `<div class="fb-acts"><div class="fb-rw"><button type="button" class="fb-act${my ? ' on k-' + my.kind : ''}" data-act="rc-react" data-id="${p.id}" data-k="${my ? '' : 'like'}"><span class="e">${myK ? myK[1] : '👍'}</span>${myK ? myK[2] : 'Таалагдлаа'}</button>
+        <div class="fb-pick" role="group" aria-label="Reaction сонгох">${RC_REACTS.map(r => `<button type="button" data-act="rc-react" data-id="${p.id}" data-k="${r[0]}" title="${r[2]}" aria-label="${r[2]}">${r[1]}</button>`).join('')}</div></div>
+      <button type="button" class="fb-act" data-act="rc-cfocus" data-id="${p.id}"><span class="e">💬</span>Сэтгэгдэл</button></div>` : ''}
+    ${cs.length || RC.me ? `<div class="fb-cs">${!open && cs.length > 2 ? `<button type="button" class="fb-cmore" data-act="rc-copen" data-id="${p.id}">Өмнөх ${cs.length - 2} сэтгэгдлийг харах</button>` : ''}${shown.map(cmt).join('')}
+      ${RC.me ? `<form class="fb-cf" data-form="rc-cmt" data-id="${p.id}">${avatar(rcProf(RC.me), 'sm')}<textarea class="inp" name="body" rows="1" maxlength="2000" placeholder="Сэтгэгдэл бичих…" aria-label="Сэтгэгдэл" data-rccmt="${p.id}">${esc(RC.cdraft[p.id] || '')}</textarea><button type="submit" class="fb-send" aria-label="Илгээх"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 20l18-8L3 4v6l12 2-12 2z"/></svg></button></form>` : ''}</div>` : ''}
+  </div>`;
+}
+function rcSocRerender(id){
+  const p = RC.posts.find(x => x.id === id), el = document.querySelector(`[data-soc="${id}"]`); if(!p || !el) return;
+  el.outerHTML = rcSocial(p);
+}
 function rcPostCard(p, seen){
-  const files = rcPfilesOf(p.id), isNew = p.created_at > seen && rcLc(p.author_email) !== rcEmail(), mine = rcLc(p.author_email) === rcEmail();
-  return `<article class="panel panel-body rc-post ${p.pinned ? 'pinned' : ''}">
-    <div class="news-meta" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${p.pinned ? '<span class="chip chip-warn">Тогтоосон</span>' : ''}<span class="chip chip-acc">${esc(p.aud_label || 'Бүх хэрэглэгч')}</span>${isNew ? '<span class="chip chip-bad">Шинэ</span>' : ''}${p.archived ? '<span class="chip chip-none">Архив</span>' : ''}<span class="muted" style="font-size:13px">${rcWho(p.author_name, p.author_dept, p.author_roster)} · ${rcTime(p.created_at)}</span>
-      ${mine || rcIsLead() ? `<span style="margin-left:auto;display:flex;gap:6px">${rcIsLead() ? `<button class="btn btn-sm" data-act="rc-pflag" data-id="${p.id}" data-f="pinned">${p.pinned ? 'Тогтоохоо болих' : 'Тогтоох'}</button>` : ''}<button class="btn btn-sm" data-act="rc-pflag" data-id="${p.id}" data-f="archived">${p.archived ? 'Сэргээх' : 'Архивлах'}</button>${mine || S.admin ? `<button class="btn btn-sm rc-del" data-act="rc-pdel" data-id="${p.id}" title="Мэдээг бүрмөсөн устгах">🗑 Устгах</button>` : ''}</span>` : ''}</div>
-    <h2 style="font-size:17px">${esc(p.title)}</h2>
-    ${p.body ? `<div class="bd">${linkify(p.body)}</div>` : ''}
-    ${files.length ? rcAttGrid(files) : ''}
+  const files = rcPfilesOf(p.id), media = files.filter(f => ['img','vid'].includes(rcKind(f.mime || ''))), docs = files.filter(f => !media.includes(f));
+  const isNew = p.created_at > seen && rcLc(p.author_email) !== rcEmail(), mine = rcLc(p.author_email) === rcEmail(), pr = rcPersonProf(p.author_email, p.author_name);
+  const legacy = !(p.body && p.body.trim().startsWith(p.title.trim()));   // хуучин мэдээ: гарчиг + агуулга тусдаа
+  const text = legacy ? p.body : p.body || '', big = !media.length && !docs.length && text.length <= 90 && !legacy;
+  const menu = mine || rcIsLead() || S.admin ? `<details class="fb-menu"><summary aria-label="Үйлдэл">⋯</summary><div>
+      ${rcIsLead() ? `<button type="button" data-act="rc-pflag" data-id="${p.id}" data-f="pinned">📌 ${p.pinned ? 'Тогтоохоо болих' : 'Дээр нь тогтоох'}</button>` : ''}
+      ${mine || rcIsLead() ? `<button type="button" data-act="rc-pflag" data-id="${p.id}" data-f="archived">🗂 ${p.archived ? 'Архиваас сэргээх' : 'Архивлах'}</button>` : ''}
+      ${mine || S.admin ? `<button type="button" class="bad" data-act="rc-pdel" data-id="${p.id}">🗑 Устгах</button>` : ''}</div></details>` : '';
+  return `<article class="fb-post${p.pinned ? ' pinned' : ''}" data-post="${p.id}">
+    <header class="fb-h">${avatar(pr, 'md')}<div class="fb-who"><b>${esc(p.author_name || p.author_email)}</b>${isNew ? '<span class="chip chip-bad">Шинэ</span>' : ''}${p.pinned ? '<span class="chip chip-warn">📌 Тогтоосон</span>' : ''}
+      <span class="fb-sub"><span title="${rcTime(p.created_at)}">${rcAgo(p.created_at)}</span> · ${p.aud_kind === 'all' ? RC_GLOBE : RC_GROUP} ${esc(p.aud_label || 'Бүх хэрэглэгч')}${p.archived ? ' · Архив' : ''}</span></div>${menu}</header>
+    ${legacy ? `<div class="fb-title">${esc(p.title)}</div>` : ''}
+    ${text ? `<div class="fb-text${big ? ' big' : ''}">${linkify(text)}</div>` : ''}
+    ${media.length ? rcGallery(media, p.id) : ''}
+    ${docs.length ? `<div class="fb-docs">${rcAttGrid(docs)}</div>` : ''}
+    ${rcSocial(p)}
   </article>`;
 }
 function rcBoard(){
   if(!RC.hasBoard) return `${rcHead('Information Board')}<div class="panel panel-body"><p class="note">Supabase дээр шинэ shift_setup.sql-ийг дахин ажиллуулсны дараа нээгдэнэ.</p></div>`;
   const seen = RC._seenView ?? rcSeenAt();
   const list = RC.posts.filter(p => RC.bArch ? p.archived : !p.archived).sort((a, b) => (b.pinned - a.pinned) || b.created_at.localeCompare(a.created_at));
-  return `${rcHead('Information Board', 'Багийн чухал мэдээ, шинэчлэл, зураг, файл', RC.me ? '<button class="btn btn-primary" data-act="rc-post-new">+ Мэдээ нийтлэх</button>' : '')}
-  <div class="rc-tabs"><button class="btn btn-sm ${!RC.bArch ? 'btn-primary' : ''}" data-act="rc-barch" data-v="0">Идэвхтэй</button><button class="btn btn-sm ${RC.bArch ? 'btn-primary' : ''}" data-act="rc-barch" data-v="1">Архив (${RC.posts.filter(p => p.archived).length})</button></div>
-  <div class="rc-list" style="gap:12px">${list.length ? list.map(p => rcPostCard(p, seen)).join('') : `<div class="panel empty">${RC.bArch ? 'Архивласан мэдээ алга.' : 'Одоогоор мэдээ нийтлээгүй байна.'}</div>`}</div>`;
+  const comp = RC.me && !RC.bArch ? `<div class="fb-comp"><div class="fb-comp-top">${avatar(rcProf(RC.me), 'md')}<button type="button" class="fb-comp-in" data-act="rc-post-new">${esc(rcFirst(RC.me.full_name))}, юу мэдээлэх вэ?</button></div>
+    <div class="fb-comp-act"><button type="button" data-act="rc-post-new" data-pick="1"><span style="color:#45bd62">🖼</span> Зураг / видео</button><button type="button" data-act="rc-post-new"><span style="color:#f7b928">✍️</span> Мэдээ бичих</button></div></div>` : '';
+  return `${rcHead('Information Board', 'Хамт олны мэдээ, зураг — reaction дарж, сэтгэгдэл бичээрэй')}
+  <div class="fb-wrap">${comp}
+  <div class="rc-tabs"><button class="btn btn-sm ${!RC.bArch ? 'btn-primary' : ''}" data-act="rc-barch" data-v="0">Шинэ мэдээ</button><button class="btn btn-sm ${RC.bArch ? 'btn-primary' : ''}" data-act="rc-barch" data-v="1">Архив (${RC.posts.filter(p => p.archived).length})</button></div>
+  <div class="fb-feed">${list.length ? list.map(p => rcPostCard(p, seen)).join('') : `<div class="panel empty">${RC.bArch ? 'Архивласан мэдээ алга.' : 'Одоогоор мэдээ нийтлээгүй байна. Анхны мэдээгээ нийтлээрэй!'}</div>`}</div></div>`;
 }
 function rcPostForm(){
   const me = RC.me || {};
-  return `<form data-form="rc-post" class="rc-form">
-    <div class="field"><span class="lbl-s">Хэнд харагдах</span>${rcIsLead() ? rcSeg('aud_kind', [['all','Бүх хэрэглэгч'],['dept','Алба'],['roster','Ээлж']], 'all', 'data-rcaud') + '<div id="rc-aud" style="margin-top:6px"></div>' : rcSeg('aud_kind', [['dept','Алба'],['roster','Ээлж']], 'dept', 'data-rcaud') + `<div id="rc-aud" style="margin-top:6px">${rcToSelect('dept')}</div>`}</div>
-    <div class="field"><label for="rp-title">Гарчиг</label><input class="inp" id="rp-title" name="title" required maxlength="300"></div>
-    <div class="field"><label for="rp-body">Агуулга</label><textarea class="inp" id="rp-body" name="body" rows="6"></textarea></div>
-    <div class="field"><span class="lbl-s">Зураг, файл</span><div class="rc-pick"><label class="btn" style="cursor:pointer">${RCI.clip}<span>Файл сонгох</span><input type="file" multiple accept="${RC_ACCEPT}" data-rcfiles hidden></label></div><div class="rc-files" id="rc-files"></div></div>
+  return `<form data-form="rc-post" class="rc-form fb-new">
+    <div class="fb-h">${avatar(rcProf(me), 'md')}<div class="fb-who"><b>${esc(me.full_name || '')}</b>
+      <div class="fb-audw">${rcSeg('aud_kind', [['all','🌐 Бүх хэрэглэгч'],['dept','Алба'],['roster','Ээлж']], 'all', 'data-rcaud')}<div id="rc-aud" style="margin-top:6px"></div></div></div></div>
+    <textarea class="inp fb-ta" name="body" rows="5" maxlength="5000" placeholder="${esc(rcFirst(me.full_name))}, юу мэдээлэх вэ?" aria-label="Мэдээ" autofocus></textarea>
+    <div class="rc-files fb-thumbs" id="rc-files"></div>
+    <div class="fb-addbar"><span>Нийтлэлдээ нэмэх</span><label class="fb-addb" title="Зураг / видео"><span style="color:#45bd62">🖼</span><input type="file" multiple accept="image/*,video/mp4,video/quicktime,video/webm,video/3gpp" data-rcfiles id="rp-pick" hidden></label><label class="fb-addb" title="Зураг авах"><span>📷</span><input type="file" accept="image/*" capture="environment" data-rcfiles hidden></label><label class="fb-addb" title="Файл (PDF, Word, Excel…)"><span>📎</span><input type="file" multiple accept="${RC_ACCEPT}" data-rcfiles hidden></label></div>
     ${rcIsLead() ? '<label class="check"><input type="checkbox" name="pinned"> Дээр нь тогтоох</label>' : ''}
-    <div class="m-foot"><button type="button" class="btn" data-act="close">Болих</button><button class="btn btn-primary" type="submit" id="rp-save">Нийтлэх</button></div></form>`;
+    <button class="btn btn-primary fb-postbtn" type="submit" id="rp-save">Нийтлэх</button></form>`;
 }
 async function rcPostSave(f){
   const kind = f.aud_kind.value, v = f.to_value?.value || '';
   if(kind !== 'all' && !v) return toast('Алба эсвэл ээлжээ сонгоно уу', 'bad');
-  const title = f.title.value.trim(); if(!title) return toast('Гарчиг бичнэ үү', 'bad');
+  const text = f.body.value.trim();
+  if(!text && !RC.files.length) return toast('Мэдээ бичих эсвэл зураг нэмнэ үү', 'bad');
+  const title = (text.split('\n').find(l => l.trim()) || (RC.files.length ? '📷 Зураг' : '')).trim().slice(0, 300);
   const tg = kind === 'all' ? { to_value:null, to_dept:null, to_label:'Бүх хэрэглэгч' } : rcTarget(kind, v);
-  const row = { aud_kind:kind, aud_value:tg.to_value, aud_dept:tg.to_dept, aud_label:tg.to_label, title, body:f.body.value.trim() || null, pinned:!!f.pinned?.checked };
+  const row = { aud_kind:kind, aud_value:tg.to_value, aud_dept:tg.to_dept, aud_label:tg.to_label, title, body:text || null, pinned:!!f.pinned?.checked };
   const btn = $('#rp-save'); btn.disabled = true; btn.textContent = 'Нийтэлж байна…';
   let p, failed = [];
   try{
@@ -1247,6 +1414,26 @@ async function rcPostSave(f){
   } catch(e){ console.error(e); btn.disabled = false; btn.textContent = 'Нийтлэх'; return toast(errMsg(e), 'bad'); }
   RC.files = []; closeModal(); RC.view = 'board'; RC.bArch = false; render(); window.scrollTo(0, 0); toast('Мэдээ нийтлэгдлээ');
   rcFailed(failed, 'Мэдээ');
+}
+async function rcCmtSave(f){
+  const id = Number(f.dataset.id), t = f.body.value.trim(); if(!t || !RC.me) return;
+  const btn = f.querySelector('.fb-send'); btn.disabled = true;
+  try{
+    let c;
+    if(DEMO) c = { id:++RC.demoId, post_id:id, body:t, author_email:rcEmail(), author_name:RC.me.full_name, created_at:new Date().toISOString() };
+    else { const { data, error } = await sb.from('rc_post_comments').insert({ post_id:id, body:t }).select().single(); if(error) throw error; c = data; }
+    RC.cmts.push(c); delete RC.cdraft[id]; RC.cOpen[id] = true; rcSocRerender(id);
+    document.querySelector(`[data-rccmt="${id}"]`)?.focus();
+  } catch(e){ console.error(e); btn.disabled = false; toast(errMsg(e), 'bad'); }
+}
+// Зураг томоор харах
+function rcLightbox(pid, i){
+  const list = rcPfilesOf(pid).filter(f => rcKind(f.mime || '') === 'img'); if(!list.length) return;
+  const n = list.length; i = (i + n) % n; const a = list[i];
+  const body = `<div class="fb-lb"><img alt="${esc(a.name)}" data-rc-src="${esc(a.path)}">${n > 1 ? `<button type="button" class="fb-lbn prev" data-act="rc-lb" data-pid="${pid}" data-i="${i - 1}" data-x="1" aria-label="Өмнөх">‹</button><button type="button" class="fb-lbn next" data-act="rc-lb" data-pid="${pid}" data-i="${i + 1}" data-x="1" aria-label="Дараах">›</button><span class="fb-lbc">${i + 1} / ${n}</span>` : ''}</div>`;
+  const mb = $('#modal-root .m-body');
+  if(mb && mb.querySelector('.fb-lb')) mb.innerHTML = body; else openModal({ title:'Зураг', wide:true, body });
+  rcFillUrls();
 }
 
 // Дэлгэц зурагдсаны дараа: хавсралтын холбоос, мэдээ уншсан тэмдэг
@@ -1264,6 +1451,7 @@ function rcAfter(){
   if(RC.deepHo && RC.loadedAt){ const id = RC.deepHo; RC.deepHo = null; if(RC.hs.some(h => h.id === id)) setTimeout(() => ACT['rc-open']({ dataset:{ id:String(id) } }), 0); else toast('Энэ handover олдсонгүй эсвэл танд харагдахгүй байна', 'bad'); }
   if(RC.view === 'board' && RC.hasBoard){
     rcFillUrls('.main');
+    if(RC.cFocus){ const t = document.querySelector(`[data-rccmt="${RC.cFocus}"]`); if(t){ t.focus(); t.setSelectionRange(t.value.length, t.value.length); } }
     if(RC._seenView == null){ RC._seenView = rcSeenAt(); try{ localStorage.setItem(rcSeenKey(), new Date().toISOString()); } catch{} }
   } else RC._seenView = null;
 }
@@ -1498,7 +1686,7 @@ const RC_ACT = {
         if(paths.length){ const r = await sb.storage.from('shift-files').remove(paths); if(r.error) console.warn('files', r.error.message); }
         const { error } = await sb.rpc('rc_delete_post', { pid:id }); if(error) throw error;
       }
-      RC.pfiles = RC.pfiles.filter(x => x.post_id !== id); RC.posts = RC.posts.filter(x => x.id !== id); return true; }, 'Мэдээ устгагдлаа');
+      RC.pfiles = RC.pfiles.filter(x => x.post_id !== id); RC.reacts = RC.reacts.filter(x => x.post_id !== id); RC.cmts = RC.cmts.filter(x => x.post_id !== id); RC.posts = RC.posts.filter(x => x.id !== id); return true; }, 'Мэдээ устгагдлаа');
     if(ok){ closeModal(); render(); } },
   'rc-hdel': async a => { const id = Number(a.dataset.id), h = RC.hs.find(x => x.id === id); if(!h) return;
     if(!(rcIsMine(h) || S.admin)) return toast('Зөвхөн илгээгч эсвэл админ устгана', 'bad');
@@ -1552,7 +1740,26 @@ const RC_ACT = {
     if(!ok){ a.disabled = false; return; }
     const t = RC.tasks.find(x => x.id === id); $('#modal-root .m-body').innerHTML = rcTaskBody(t); render();
   },
-  'rc-post-new': () => { if(!RC.me) return; RC.files = []; openModal({ title:'Мэдээ нийтлэх', wide:true, body:rcPostForm() }); },
+  'rc-post-new': a => { if(!RC.me) return; RC.files = []; openModal({ title:'Мэдээ нийтлэх', body:rcPostForm() }); if(a?.dataset?.pick) setTimeout(() => $('#rp-pick')?.click(), 50); },
+  'rc-react': async a => {
+    const id = Number(a.dataset.id), k = a.dataset.k; a.closest('.fb-rw')?.classList.remove('open'); if(!RC.me) return;
+    const me = rcEmail(), prev = RC.reacts.find(r => r.post_id === id && rcLc(r.email) === me);
+    RC.reacts = RC.reacts.filter(r => r !== prev);
+    if(k) RC.reacts.push({ post_id:id, email:me, name:RC.me.full_name, kind:k, created_at:new Date().toISOString() });
+    rcSocRerender(id); if(DEMO) return;
+    try{
+      const r = k ? await sb.from('rc_post_reacts').upsert({ post_id:id, email:me, kind:k }, { onConflict:'post_id,email' })
+                  : await sb.from('rc_post_reacts').delete().eq('post_id', id).eq('email', me);
+      if(r.error) throw r.error;
+    } catch(e){ console.error(e); RC.reacts = RC.reacts.filter(r => !(r.post_id === id && rcLc(r.email) === me)); if(prev) RC.reacts.push(prev); rcSocRerender(id); toast(errMsg(e), 'bad'); }
+  },
+  'rc-cfocus': a => { const t = document.querySelector(`[data-rccmt="${a.dataset.id}"]`); if(t){ t.focus(); t.scrollIntoView({ block:'center', behavior:'smooth' }); } },
+  'rc-copen': a => { const id = Number(a.dataset.id); RC.cOpen[id] = true; rcSocRerender(id); },
+  'rc-cdel': async a => { const id = Number(a.dataset.id), c = RC.cmts.find(x => x.id === id); if(!c) return;
+    if(!await askConfirm('Энэ сэтгэгдлийг устгах уу?', 'Устгах')) return;
+    const ok = await run(async () => { if(!DEMO){ const { error } = await sb.from('rc_post_comments').delete().eq('id', id); if(error) throw error; } RC.cmts = RC.cmts.filter(x => x.id !== id); return true; });
+    if(ok) rcSocRerender(c.post_id); },
+  'rc-lb': a => rcLightbox(Number(a.dataset.pid), Number(a.dataset.i)),
   'rc-pflag': async a => {
     const id = Number(a.dataset.id), fl = a.dataset.f, p = RC.posts.find(x => x.id === id); if(!p) return;
     if(fl === 'archived' && !p.archived && !await askConfirm('Энэ мэдээг архивлах уу? Архив хэсэгт хадгалагдана.', 'Архивлах')) return;
@@ -1674,6 +1881,7 @@ const RC_FORMS = {
   'rc-new': f => rcSend(f),
   'rc-task': f => rcTaskSave(f),
   'rc-post': f => rcPostSave(f),
+  'rc-cmt': f => rcCmtSave(f),
   'rc-mem': async f => {
     if(!S.admin) return;
     const email = f.email.value.trim().toLowerCase();
@@ -1756,9 +1964,25 @@ document.addEventListener('change', ev => {
   if(t.dataset.rcits){ const it = RC.items.find(x => x.id === Number(t.dataset.rcits)); if(it && t.value !== it.status) rcItemSave(it.handover_id, it.id, { status:t.value }); }
 });
 document.addEventListener('input', ev => { if(ev.target.dataset?.rch === 'q') rcHistUpd(ev.target);
+  if(ev.target.dataset && 'rccmt' in ev.target.dataset){ const t = ev.target; RC.cdraft[t.dataset.rccmt] = t.value; t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 160) + 'px'; }
   if(ev.target.dataset && 'rcitxt' in ev.target.dataset){ const st = ev.target.parentElement.querySelector('.rc-irow-st'); if(st) st.hidden = !ev.target.value.trim(); }
   if(ev.target.dataset && 'rcpp' in ev.target.dataset){ const q = rcLc(ev.target.value); ev.target.parentElement.querySelectorAll('.rc-pp-i').forEach(l => { l.hidden = !!q && !l.dataset.q.includes(q); }); } });
 function rcHistUpd(t){ RC.hf[t.dataset.rch] = t.value; const l = rcHistItems(); const b = $('#rc-hlist'); if(b) b.innerHTML = rcHistHtml(l); const c = $('#rc-cnt'); if(c) c.textContent = `${l.length} бүртгэл`; }
+
+// Сэтгэгдэл: Enter — илгээх, Shift+Enter — шинэ мөр; анхаарал хаана байгааг хадгална
+document.addEventListener('keydown', ev => { const t = ev.target; if(t.dataset && 'rccmt' in t.dataset && ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing){ ev.preventDefault(); t.form?.requestSubmit(); } });
+document.addEventListener('focusin', ev => { if(ev.target.dataset && 'rccmt' in ev.target.dataset) RC.cFocus = ev.target.dataset.rccmt; });
+document.addEventListener('focusout', ev => { if(ev.target.dataset && 'rccmt' in ev.target.dataset) setTimeout(() => { if(!document.activeElement?.dataset || !('rccmt' in document.activeElement.dataset)) RC.cFocus = null; }, 0); });
+// Утсан дээр «Таалагдлаа» товчийг удаан дарвал reaction сонгох цонх гарна
+document.addEventListener('pointerdown', ev => { const b = ev.target.closest?.('.fb-rw > .fb-act'); if(!b || ev.pointerType === 'mouse') return;
+  clearTimeout(RC._lp); RC._lp = setTimeout(() => { b.parentElement.classList.add('open'); RC._lpDone = true; navigator.vibrate?.(15); }, 420); });
+['pointerup','pointercancel','pointermove'].forEach(e => document.addEventListener(e, ev => { if(e !== 'pointermove' || Math.abs(ev.movementX) + Math.abs(ev.movementY) > 6) clearTimeout(RC._lp); }));
+document.addEventListener('click', ev => {
+  if(RC._lpDone && ev.target.closest?.('.fb-rw > .fb-act')){ RC._lpDone = false; ev.preventDefault(); ev.stopImmediatePropagation(); return; }
+  if(!ev.target.closest?.('.fb-rw')) document.querySelectorAll('.fb-rw.open').forEach(w => w.classList.remove('open'));
+  if(!ev.target.closest?.('.fb-menu')) document.querySelectorAll('.fb-menu[open]').forEach(d => d.removeAttribute('open'));
+}, true);
+document.addEventListener('contextmenu', ev => { if(ev.target.closest?.('.fb-rw')) ev.preventDefault(); });
 
 /* ---------- демо ---------- */
 function rcSeedDemo(){
@@ -1786,6 +2010,9 @@ function rcSeedDemo(){
   RC.posts = [
     { id:51, created_at:d(9, 1), author_email:'bold@premiumconcrete.mn', author_name:'Н.Болд', author_dept:'BP', aud_kind:'all', aud_label:'Бүх хэрэглэгч', title:'Засварын талбайд нэвтрэх журам шинэчлэгдлээ', body:'Даваа гарагаас эхлэн засварын талбайд нэвтрэхдээ тусгаарлалтын хуудсаа ээлжийн ахлагчаар баталгаажуулна.\nХавсралтыг уншина уу.', pinned:true, archived:false },
     { id:52, created_at:d(14, 2), author_email:'saraa@premiumconcrete.mn', author_name:'Д.Сараа', author_dept:'BP', author_roster:'C', aud_kind:'dept', aud_value:'BP', aud_label:'BP алба', title:'Өвлийн хувцас олголт', body:'Roster B, C — Баасан гарагт агуулахаас авна.', pinned:false, archived:false }];
+  RC.reacts = [{ post_id:51, email:'saraa@premiumconcrete.mn', name:'Д.Сараа', kind:'like', created_at:d(10) }, { post_id:51, email:'temuulen@premiumconcrete.mn', name:'Г.Тэмүүлэн', kind:'love', created_at:d(11) }, { post_id:52, email:'bold@premiumconcrete.mn', name:'Н.Болд', kind:'haha', created_at:d(15) }];
+  RC.cmts = [{ id:81, post_id:51, author_email:'saraa@premiumconcrete.mn', author_name:'Д.Сараа', body:'Ойлголоо, баярлалаа!', created_at:d(10, 1) }, { id:82, post_id:51, author_email:'temuulen@premiumconcrete.mn', author_name:'Г.Тэмүүлэн', body:'Хуудсыг хаанаас авах вэ?', created_at:d(11, 1) }, { id:83, post_id:51, author_email:'bold@premiumconcrete.mn', author_name:'Н.Болд', body:'Ээлжийн ахлагчаас авна.', created_at:d(12, 1) }];
+  RC.social = true;
   RC.pfiles = [{ id:61, post_id:51, path:'p51/journal.pdf', name:'nevtreh_juram_v2.pdf', size:540000, mime:'application/pdf', created_at:d(9, 1) }];
   RC.urls['p51/journal.pdf'] = { url:URL.createObjectURL(new Blob(['Демо журам'], { type:'text/plain' })), exp:Infinity };
   RC.items = [{ id:71, handover_id:3, seq:1, text:'Сургалт захиалах', status:'open' }, { id:72, handover_id:3, seq:2, text:'Ажлын байр үзлэг хийх', status:'closed', updated_by:'Б.Бат', updated_at:d(8) }, { id:73, handover_id:3, seq:3, text:'Химийн бодис бүртгүүлэх', status:'open' }];
