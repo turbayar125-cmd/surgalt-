@@ -1359,7 +1359,7 @@ function rcPostCard(p, seen){
   const files = rcPfilesOf(p.id), media = files.filter(f => ['img','vid'].includes(rcKind(f.mime || ''))), docs = files.filter(f => !media.includes(f));
   const isNew = p.created_at > seen && rcLc(p.author_email) !== rcEmail(), mine = rcLc(p.author_email) === rcEmail(), pr = rcPersonProf(p.author_email, p.author_name);
   const legacy = !(p.body && p.body.trim().startsWith(p.title.trim()));   // хуучин мэдээ: гарчиг + агуулга тусдаа
-  const text = legacy ? p.body : p.body || '', big = !media.length && !docs.length && text.length <= 90 && !legacy;
+  const text = p.body || '', big = !media.length && !docs.length && text.length <= 90 && !legacy;
   const menu = mine || rcIsLead() || S.admin ? `<details class="fb-menu"><summary aria-label="Үйлдэл">⋯</summary><div>
       ${rcIsLead() ? `<button type="button" data-act="rc-pflag" data-id="${p.id}" data-f="pinned">📌 ${p.pinned ? 'Тогтоохоо болих' : 'Дээр нь тогтоох'}</button>` : ''}
       ${mine || rcIsLead() ? `<button type="button" data-act="rc-pflag" data-id="${p.id}" data-f="archived">🗂 ${p.archived ? 'Архиваас сэргээх' : 'Архивлах'}</button>` : ''}
