@@ -1,12 +1,25 @@
 {
-  "name": "Сургалтын бүртгэл · Premium",
+  "name": "Premium — Сургалт · Ээлж солилт · LIF",
   "short_name": "Premium",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#ffffff",
+  "background_color": "#0f2238",
+  "theme_color": "#0f2238",
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
-  ]
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "description": "Сургалтын бүртгэл, ээлж солилтын мэдээлэл (handover), LIF",
+  "scope": "/",
+  "orientation": "portrait"
 }
