@@ -174,9 +174,15 @@ RCI.depts = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke=
 .rc-del:hover{background:#fdecea}
 .rc-mbar,.rc-tabbar{display:none}
 @media (max-width:760px){
-  body.in-rc{background:var(--bg)}
-  .shell.rc{display:block}
-  .shell.rc>.side{display:none}
+  body.in-app{background:var(--bg)}
+  .shell.rc,.shell.tr{display:block}
+  .shell.rc>.side,.shell.tr>.side{display:none}
+  .shell.tr .main{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+  .shell.tr .wrap{padding:14px 14px 0;gap:14px}
+  .shell.tr .page-head h1{font-size:21px}
+  .shell.tr .page-head p{font-size:13px}
+  .shell.tr .inp,.shell.tr select.inp,.shell.tr textarea.inp{font-size:16px}
+  .shell.tr .demo-bar span,.shell.rc .demo-bar span{display:none}
   .rc-mbar{display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:30;padding:calc(8px + env(safe-area-inset-top,0px)) 14px 8px;background:#0f2238;color:#fff;box-shadow:0 2px 10px rgba(5,20,40,.25)}
   .rc-mb-logo{border:0;background:rgba(255,255,255,.1);width:38px;height:38px;border-radius:11px;display:grid;place-items:center;flex:none;cursor:pointer}
   .rc-mb-logo img{width:22px;height:22px}
@@ -197,7 +203,7 @@ RCI.depts = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke=
   .rc-tab i{position:absolute;top:2px;left:calc(50% + 6px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#d7262e;color:#fff;font-style:normal;font-size:10.5px;line-height:18px;text-align:center;box-shadow:0 0 0 2px #fff}
   .rc-fab{justify-self:center;width:56px;height:56px;margin-top:-26px;border:0;border-radius:50%;background:linear-gradient(145deg,#e0343c,#b81c24);color:#fff;font-size:30px;line-height:1;cursor:pointer;box-shadow:0 8px 18px rgba(200,30,40,.38),0 0 0 5px #fff;display:grid;place-items:center}
   .rc-fab span{margin-top:-3px}
-  body.in-rc #toasts{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
+  body.in-app #toasts{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
   /* хуудасны гарчиг */
   .shell.rc .page-head h1{font-size:21px}
   .shell.rc .page-head p{font-size:13px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -211,13 +217,13 @@ RCI.depts = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke=
   .shell.rc .inp,.shell.rc select.inp,.shell.rc textarea.inp{font-size:16px;padding:10px 12px}
   .shell.rc .rc-row{border-radius:14px}
   /* цонх — доороос гарах бүтэн дэлгэцийн sheet */
-  body.in-rc .ovl{padding:0;align-items:flex-end}
-  body.in-rc .ovl .modal{max-width:none!important;width:100%;margin:0;border-radius:18px 18px 0 0;min-height:60vh;max-height:calc(100vh - env(safe-area-inset-top,0px) - 12px);display:flex;flex-direction:column;animation:rcsheet .22s ease-out}
-  body.in-rc .ovl .modal .m-body{overflow-y:auto;padding:14px 14px calc(18px + env(safe-area-inset-bottom,0px));flex:1}
-  body.in-rc .ovl .modal .m-head{position:relative;padding:16px 14px 12px}
-  body.in-rc .ovl .modal .m-head::before{content:"";position:absolute;top:6px;left:50%;width:40px;height:4px;margin-left:-20px;border-radius:2px;background:#d5dbe5}
+  body.in-app .ovl{padding:0;align-items:flex-end}
+  body.in-app .ovl .modal{max-width:none!important;width:100%;margin:0;border-radius:18px 18px 0 0;min-height:60vh;max-height:calc(100vh - env(safe-area-inset-top,0px) - 12px);display:flex;flex-direction:column;animation:rcsheet .22s ease-out}
+  body.in-app .ovl .modal .m-body{overflow-y:auto;padding:14px 14px calc(18px + env(safe-area-inset-bottom,0px));flex:1}
+  body.in-app .ovl .modal .m-head{position:relative;padding:16px 14px 12px}
+  body.in-app .ovl .modal .m-head::before{content:"";position:absolute;top:6px;left:50%;width:40px;height:4px;margin-left:-20px;border-radius:2px;background:#d5dbe5}
   @keyframes rcsheet{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
-  @media (prefers-reduced-motion:reduce){body.in-rc .ovl .modal{animation:none}}
+  @media (prefers-reduced-motion:reduce){body.in-app .ovl .modal{animation:none}}
   /* мөрийн хүснэгт — карт */
   .rc-ith{display:none!important}
   .rc-itr{grid-template-columns:30px auto minmax(0,1fr) auto!important;grid-template-areas:"c k t t" "c s s b";row-gap:8px!important;padding:10px!important}
