@@ -268,7 +268,12 @@ RCI.depts = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke=
 .rc-pc .rc-load{font-size:12px;color:var(--muted)}
 .rc-act .av{width:26px;height:26px;font-size:10px}
 .rc-det2{gap:12px}
-.rc-subj{font-size:17px;font-weight:700}
+.rc-subj{font-size:17px;font-weight:700;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.rc-edit-b{font-size:13px;font-weight:600}
+.rc-irow-x{flex:none;width:auto!important;padding:0 12px;color:#b42318}
+.rc-irow-x:hover{background:#fdecea}
+.rc-ib-del{color:#b42318}
+.rc-ib-del:hover{background:#fdecea}
 .rc-mrow{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;font-size:13.5px}
 .rc-mchip{display:inline-flex;gap:6px;align-items:center;background:#e6eefb;color:#1e3a6e;border-radius:999px;padding:4px 12px}
 .rc-mchip.bad{background:var(--bad-soft);color:var(--bad)}
@@ -834,10 +839,11 @@ async function rcPrep(f){
 }
 const rcItemInput = n => `<div class="rc-irow-w"><div class="rc-irow"><span class="rc-code">T-${String(n).padStart(3, '0')}</span><input class="inp" name="item" data-n="${n}" maxlength="500" placeholder="${n === 1 ? 'Жишээ: Сургалт захиалах' : 'Үргэлжлүүлэх ажил'}" aria-label="Ажил ${n}" data-rcitxt>
   <span class="rc-its open rc-irow-st" hidden aria-live="polite">Нээлттэй</span>
-  <label class="btn rc-irow-f" title="Энэ мөрт зураг, файл нэмэх">${RCI.clip}<span>Зураг, файл</span><input type="file" multiple accept="${RC_ACCEPT}" data-rcnewit="${n}" hidden></label></div>
+  <label class="btn rc-irow-f" title="Энэ мөрт зураг, файл нэмэх">${RCI.clip}<span>Зураг, файл</span><input type="file" multiple accept="${RC_ACCEPT}" data-rcnewit="${n}" hidden></label><button type="button" class="btn rc-irow-x" data-act="rc-irow-rm" title="Мөр устгах" aria-label="Мөр устгах">✕</button></div>
   <div class="rc-files rc-irow-c" id="rc-nif-${n}"></div></div>`;
 // Шинэ handover-ын маягтад мөр бүрийн сонгосон файлууд
 const rcNifChips = n => (RC.newIt[n] || []).map((f, i) => `<span class="rc-fchip"><span title="${esc(f.name)}">${esc(f.name)} · ${rcSize(f.size)}</span><button type="button" data-act="rc-nif-rm" data-n="${n}" data-i="${i}" aria-label="${esc(f.name)} хасах">×</button></span>`).join('');
+const rcEdChips = () => RC.files.map((f, i) => `<span class="rc-fchip"><span title="${esc(f.name)}">${esc(f.name)} · ${rcSize(f.size)}</span><button type="button" data-act="rc-edf-rm" data-i="${i}" aria-label="${esc(f.name)} хасах">×</button></span>`).join('');
 async function rcSend(f){
   const itemRows = [...f.querySelectorAll('input[name="item"]')].map(x => ({ n:Number(x.dataset.n), text:x.value.trim() })).filter(x => x.text);
   const itemTexts = itemRows.map(x => x.text);
@@ -1139,7 +1145,9 @@ const RCD = {
   pen:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
   re:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M3 21v-5h5"/></svg>'
 };
+const rcCanEditHo = h => !!h && rcSt(h) !== 'completed' && (rcIsMine(h) || S.admin);
 function rcItemsHtml(h, canEdit){
+  const canDel = rcCanEditHo(h);
   const all = rcItemsOf(h.id), f = RC.itF, list = all.filter(x => f === 'all' || x.status === f);
   const nO = all.filter(x => x.status === 'open').length, nD = all.filter(x => x.status === 'doing').length, nC = all.filter(x => x.status === 'closed').length;
   const tab = (v, l) => `<button type="button" class="rc-ft ${f === v ? 'on' : ''}" data-act="rc-itf" data-v="${v}" data-h="${h.id}">${l}</button>`;
@@ -1151,7 +1159,7 @@ function rcItemsHtml(h, canEdit){
         <span><span class="rc-code">${rcCode(it)}</span></span>
         <span class="rc-itx">${esc(it.text)}${it.updated_by ? `<small>${esc(it.updated_by)} · ${rcTime(it.updated_at)}</small>` : ''}${rcItemFilesHtml(it.id)}</span>
         <span>${canEdit ? `<select class="rc-its ${it.status}" data-rcits="${it.id}" aria-label="${rcCode(it)} төлөв">${['open','doing','closed'].map(v => `<option value="${v}" ${it.status === v ? 'selected' : ''}>${RC_ITS[v]}</option>`).join('')}</select>` : `<span class="rc-its ${it.status}">${RC_ITS[it.status]}</span>`}</span>
-        <span class="rc-itb">${canEdit && !RC.noIfiles ? `<label class="rc-ib" title="Зураг, файл нэмэх" aria-label="${rcCode(it)}: зураг, файл нэмэх">${RCI.clip}<input type="file" multiple accept="${RC_ACCEPT}" data-rcitfile="${it.id}" hidden></label>` : ''}${canEdit ? `<button type="button" class="rc-ib" data-act="rc-it-edit" data-id="${it.id}" aria-label="${rcCode(it)} засах">${RCD.pen}</button>` : ''}</span></div>`).join('') || `<div class="rc-itr"><span></span><span></span><span class="muted">${all.length ? 'Тохирох мөр алга.' : 'Мөр алга.'}</span><span></span><span></span></div>`}
+        <span class="rc-itb">${canEdit && !RC.noIfiles ? `<label class="rc-ib" title="Зураг, файл нэмэх" aria-label="${rcCode(it)}: зураг, файл нэмэх">${RCI.clip}<input type="file" multiple accept="${RC_ACCEPT}" data-rcitfile="${it.id}" hidden></label>` : ''}${canEdit ? `<button type="button" class="rc-ib" data-act="rc-it-edit" data-id="${it.id}" aria-label="${rcCode(it)} засах">${RCD.pen}</button>` : ''}${canDel ? `<button type="button" class="rc-ib rc-ib-del" data-act="rc-it-del" data-id="${it.id}" title="Мөр устгах" aria-label="${rcCode(it)} устгах">🗑</button>` : ''}</span></div>`).join('') || `<div class="rc-itr"><span></span><span></span><span class="muted">${all.length ? 'Тохирох мөр алга.' : 'Мөр алга.'}</span><span></span><span></span></div>`}
     </div>
     ${canEdit ? `<button type="button" class="rc-addrow" data-act="rc-it-add" data-h="${h.id}">+ Мөр нэмэх</button>` : ''}`;
 }
@@ -1165,7 +1173,7 @@ function rcDetailBody(h){
   const bullets = v => `<ul class="rc-bul">${String(v).split(/\n+/).map(x => x.replace(/^\s*[-•*]\s*/, '').trim()).filter(Boolean).map(x => `<li>${linkify(x)}</li>`).join('')}</ul>`;
   const needNote = canReturn || canReopen || canRequest;
   return `<div class="rc-det rc-det2">
-    <div class="rc-subj">${esc(h.subject)}</div>
+    <div class="rc-subj">${esc(h.subject)}${rcCanEditHo(h) ? `<button type="button" class="btn btn-sm rc-edit-b" data-act="rc-hedit" data-id="${h.id}">✎ Засах</button>` : ''}</div>
     ${h.confidential ? `<div class="rc-note-box rc-conf-box">${I.lock} <b>Нууцлалтай handover</b> — Superintendent хоорондын тул албаны бусад хүмүүст харагдахгүй. Зөвхөн илгээгч, хүлээн авагч, хянагч (Munkhsukh, Bayarbaatar) харна.</div>` : ''}
     <div class="rc-mrow">${h.due_date ? `<span class="rc-mchip ${rcOverdue(h) ? 'bad' : ''}">${RCD.cal} Хугацаа: <b>${fmtDate(h.due_date)}</b>${rcOverdue(h) ? ' · хэтэрсэн' : ''}</span>` : ''}
       ${rcIsReview(h) ? '<span class="rc-st warn">● Хаах хүсэлт</span>' : rcIsOpen(h) ? '<span class="rc-st bad">● Open</span>' : `<span class="rc-st ok">${RCD.ok} Completed</span>`}
@@ -1410,6 +1418,38 @@ const RC_ACT = {
     RC.preTo = { kind:'person', value:to }; RC.files = []; RC.view = 'new'; render(); RC.preTo = null; window.scrollTo(0, 0); },
   'rc-irow-add': () => { const box = $('#rc-irows'); if(!box) return; const n = box.children.length + 1; box.insertAdjacentHTML('beforeend', rcItemInput(n)); box.lastElementChild.querySelector('input').focus(); },
   'rc-itf': a => { RC.itF = a.dataset.v; const h = RC.hs.find(x => x.id === Number(a.dataset.h)); $('#modal-root .m-body').innerHTML = rcDetailBody(h); rcFillUrls(); },
+  'rc-it-del': async a => { const it = RC.items.find(x => x.id === Number(a.dataset.id)); if(!it) return;
+    if(!await askConfirm(`${rcCode(it)} «${it.text}» мөрийг устгах уу?`, 'Устгах')) return;
+    const ok = await run(async () => {
+      if(!DEMO){
+        const paths = RC.ifiles.filter(x => x.item_id === it.id).map(x => x.path).filter(Boolean);
+        if(paths.length){ const r = await sb.storage.from(RC_BUCKET).remove(paths); if(r.error) console.warn('files', r.error.message); }
+        const { error } = await sb.rpc('rc_delete_item', { iid:it.id }); if(error) throw error;
+      }
+      RC.ifiles = RC.ifiles.filter(x => x.item_id !== it.id); RC.items = RC.items.filter(x => x.id !== it.id);
+      return true; }, 'Мөр устгагдлаа');
+    if(ok){ if(!DEMO) await rcRefresh(true); ACT['rc-open']({ dataset:{ id:String(it.handover_id) } }); render(); } },
+  'rc-hedit': a => { const h = RC.hs.find(x => x.id === Number(a.dataset.id)); if(!h) return; RC.files = [];
+    openModal({ title:'Handover засах', body:`<form data-form="rc-hedit" data-id="${h.id}" style="display:flex;flex-direction:column;gap:12px">
+      <div class="field"><label for="he-subj">Гарчиг</label><input class="inp" id="he-subj" name="subject" maxlength="300" required value="${esc(h.subject)}"></div>
+      <div class="grid2"><div class="field"><label for="he-date">Ээлжийн огноо</label><input class="inp" id="he-date" name="shift_date" type="date" required value="${esc(h.shift_date || '')}"></div>
+        <div class="field"><label for="he-due">Дуусгах хугацаа</label><input class="inp" id="he-due" name="due_date" type="date" value="${esc(h.due_date || '')}"></div></div>
+      <div class="field"><label for="he-done">Гүйцэтгэсэн ажил</label><textarea class="inp" id="he-done" name="done" rows="4">${esc(h.done || '')}</textarea></div>
+      <div class="field"><label for="he-info">Анхаарах чухал мэдээлэл</label><textarea class="inp" id="he-info" name="info" rows="3">${esc(h.info || '')}</textarea></div>
+      <div class="field"><span class="lbl-s">Хавсралт нэмэх</span><div><label class="btn btn-sm" style="cursor:pointer">${RCI.clip} Файл сонгох<input type="file" multiple accept="${RC_ACCEPT}" data-rcedfile hidden></label></div><div class="rc-files" id="rc-ed-files"></div></div>
+      <p class="note" style="margin:0">Үргэлжлүүлэх ажлын мөрийг handover дотроос «+ Мөр нэмэх»-ээр нэмж, ✎-ээр засаж, 🗑-ээр устгана.</p>
+      <div class="m-foot"><button type="button" class="btn" data-act="rc-hedit-back" data-id="${h.id}">Болих</button><button class="btn btn-primary" type="submit" id="rc-ed-save">Хадгалах</button></div></form>` }); },
+  'rc-hedit-back': a => { RC.files = []; ACT['rc-open']({ dataset:{ id:a.dataset.id } }); },
+  'rc-edf-rm': a => { RC.files.splice(Number(a.dataset.i), 1); $('#rc-ed-files').innerHTML = rcEdChips(); },
+  'rc-irow-rm': a => { const w = a.closest('.rc-irow-w'), box = $('#rc-irows'); if(!w || !box) return;
+    const inp0 = w.querySelector('input[name="item"]');
+    if(box.children.length <= 1){ inp0.value = ''; delete RC.newIt[inp0.dataset.n]; w.querySelector('.rc-irow-c').innerHTML = ''; w.querySelector('.rc-irow-st').hidden = true; return; }
+    delete RC.newIt[inp0.dataset.n]; w.remove();
+    const old = RC.newIt; RC.newIt = {};
+    [...box.children].forEach((row, i) => { const n = i + 1, inp = row.querySelector('input[name="item"]'), o = inp.dataset.n;
+      if(old[o]) RC.newIt[n] = old[o];
+      row.querySelector('.rc-code').textContent = 'T-' + String(n).padStart(3, '0'); inp.dataset.n = n;
+      row.querySelector('[data-rcnewit]').dataset.rcnewit = n; const c = row.querySelector('.rc-irow-c'); c.id = 'rc-nif-' + n; c.innerHTML = rcNifChips(n); }); },
   'rc-it-add': a => { const hid = a.dataset.h;
     a.outerHTML = `<div class="rc-irow"><span class="rc-code">T-${String(Math.max(0, ...rcItemsOf(Number(hid)).map(x => x.seq)) + 1).padStart(3, '0')}</span><input class="inp" id="rc-it-new" maxlength="500" placeholder="Шинэ ажил" aria-label="Шинэ мөр"><button type="button" class="btn btn-primary" data-act="rc-it-save" data-h="${hid}">Нэмэх</button></div>`;
     $('#rc-it-new').focus(); },
@@ -1464,6 +1504,20 @@ const RC_ACT = {
     <div class="m-foot"><button type="button" class="btn" data-act="close">Болих</button><button class="btn btn-primary" type="submit">Нэмэх</button></div></form>` }); }
 };
 const RC_FORMS = {
+  'rc-hedit': async f => { const id = Number(f.dataset.id), h = RC.hs.find(x => x.id === id); if(!h) return;
+    const v = { subject:f.subject.value.trim(), shift_date:f.shift_date.value || h.shift_date, due_date:f.due_date.value || null, done:f.done.value.trim() || null, info:f.info.value.trim() || null };
+    if(!v.subject) return toast('Гарчиг бичнэ үү', 'bad');
+    const btn = $('#rc-ed-save'); btn.disabled = true; btn.textContent = 'Хадгалж байна…';
+    try{
+      if(DEMO) Object.assign(h, v);
+      else { const { data, error } = await sb.rpc('rc_edit_handover', { hid:id, p_subject:v.subject, p_shift:v.shift_date, p_due:v.due_date, p_done:v.done, p_info:v.info }); if(error) throw error; Object.assign(h, data); }
+      let failed = [];
+      if(RC.files.length) failed = await rcUploadAll(String(id), 'rc_attachments', 'handover_id', id, RC.atts, btn);
+      RC.files = [];
+      if(failed.length) toast('Зарим файл байршаагүй: ' + failed.join('; '), 'bad'); else toast('Handover шинэчлэгдлээ');
+      if(!DEMO) await rcRefresh(true);
+      ACT['rc-open']({ dataset:{ id:String(id) } }); render();
+    } catch(e){ toast(e.message || String(e), 'bad'); btn.disabled = false; btn.textContent = 'Хадгалах'; } },
   'rc-new': f => rcSend(f),
   'rc-task': f => rcTaskSave(f),
   'rc-post': f => rcPostSave(f),
@@ -1535,6 +1589,7 @@ document.addEventListener('change', ev => {
       const c = document.createElement('canvas'); c.width = c.height = sz; c.getContext('2d').drawImage(bmp, sx, sy, side, side, 0, 0, sz, sz);
       const url = c.toDataURL('image/jpeg', .85); f.photo.value = url; $('#rm-ph-prev').innerHTML = avatar({ id:1, full_name:'', photo_url:url }, 'lg'); }
       catch(e){ toast('Зургийг уншиж чадсангүй', 'bad'); } })(); }
+  if('rcedfile' in t.dataset && t.files?.length){ RC.files.push(...t.files); t.value = ''; $('#rc-ed-files').innerHTML = rcEdChips(); }
   if('rcrdept' in t.dataset){ const box = t.parentElement; box.querySelectorAll('.rc-rp input').forEach(r => { r.value = t.value + '|' + r.dataset.r;
       const n = rcRosterN(t.value, r.dataset.r), mine = rcLc(RC.me?.roster) === rcLc(r.dataset.r) && rcLc(RC.me?.dept) === rcLc(t.value);
       r.parentElement.querySelector('[data-rcrn]').textContent = n + ' хүн' + (mine ? ' · миний ээлж' : ''); }); }
