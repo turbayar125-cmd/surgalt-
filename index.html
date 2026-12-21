@@ -544,7 +544,6 @@ span.ob-empty{cursor:default}
 .ny-garland i:nth-child(odd){margin-top:20px}
 @keyframes nyBlink{from{opacity:.35;box-shadow:0 0 2px 0 currentColor}to{opacity:1;box-shadow:0 0 12px 3px currentColor}}
 .ny .hub-head{padding-top:44px}
-.ny-hello{font-size:14px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#ffd34d;margin-bottom:10px;text-shadow:0 0 14px rgba(255,211,77,.55)}
 .ny .hub-card{overflow:visible}
 .ny .hub-card::before{content:"";position:absolute;left:-5px;right:-5px;top:-9px;height:26px;pointer-events:none;border-radius:16px 16px 0 0;
   background:radial-gradient(9px 11px at 12% 13px,#fff 96%,transparent),radial-gradient(7px 9px at 31% 13px,#fff 96%,transparent),radial-gradient(10px 13px at 52% 13px,#fff 96%,transparent),radial-gradient(7px 9px at 71% 13px,#fff 96%,transparent),radial-gradient(9px 12px at 88% 13px,#fff 96%,transparent),linear-gradient(#fff,#fff) 0 0/100% 14px no-repeat;
@@ -588,7 +587,7 @@ span.ob-empty{cursor:default}
 <div id="confirm-root"></div>
 <div id="toasts" aria-live="polite"></div>
 
-<script src="shift.js?v=2026.12.22a"></script>
+<script src="shift.js?v=2026.12.22c"></script>
 <script>
 /* ============================================================
    ТОХИРГОО — Supabase-ийн мэдээллээ энд оруулна.
@@ -604,7 +603,7 @@ const PW_RECOVERY = /type=recovery/.test(location.hash + location.search);
 const DEMO = !CONFIG.SUPABASE_URL || !CONFIG.SUPABASE_ANON_KEY;
 const sb = (!DEMO && window.supabase) ? window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY) : null;
 
-const APP_VER = '2026.12.22a';
+const APP_VER = '2026.12.22c';
 const TABLES = { news_posts:'news', booking_items:'bitems', training_bookings:'books', departments:'depts', employees:'emps', training_types:'types', trainings:'trs', reminder_log:'logs', org_nodes:'nodes', deleted_trainings:'dels', green_hats:'gh' };
 const S = {
   ready:false, auth:null, user:null, view:'dash',
@@ -1242,7 +1241,6 @@ async function applyGhImport(){
 }
 // Шинэ оны чимэглэл: 12/1 – 1/15 хооронд нүүр хуудсанд цас, гэрлэн чимэглэл
 function nyOn(){ const d = new Date(), m = d.getMonth(), day = d.getDate(); return m === 11 || (m === 0 && day <= 15); }
-function nyYear(){ const d = new Date(); return d.getMonth() === 11 ? d.getFullYear() + 1 : d.getFullYear(); }
 function nySnow(){
   const hub = document.querySelector('.hub.ny'); if(!hub || hub.querySelector('.ny-snow')) return;
   const cv = document.createElement('canvas'); cv.className = 'ny-snow'; cv.setAttribute('aria-hidden', 'true'); hub.prepend(cv);
@@ -1277,7 +1275,7 @@ function viewHub(){
   return `<div class="hub${ny ? ' ny' : ''}">
     ${ny ? `<div class="ny-garland" aria-hidden="true">${Array.from({ length:28 }, (_, i) => `<i style="--d:${(i % 4) * .35}s"></i>`).join('')}</div>` : ''}
     <header class="hub-head"><img src="logo-dark.png" alt="Premium" class="hub-logo"><span class="hub-user">${esc(S.user?.email || (DEMO ? 'Демо горим' : ''))}${DEMO ? '' : `<button class="btn btn-sm" data-act="pw-change">Нууц үг солих</button><button class="btn btn-sm" data-act="logout">Гарах</button>`}</span></header>
-    <main class="hub-main">${ny ? `<div class="ny-hello">✦ ${nyYear()} оны мэнд хүргэе ✦</div>` : ''}<h1>Тавтай морил</h1><p>Орох хэсгээ сонгоно уу</p>
+    <main class="hub-main"><h1>Тавтай морил</h1><p>Орох хэсгээ сонгоно уу</p>
       <div class="hub-grid">${rcHubCard(mod, icShift)}${rcShiftOnly() ? '' : mod('training', 'Сургалтын мэдээлэл', 'Сургалт, эрхийн үнэмлэх, ногоон малгай, албаны бүтэц', icTrain, false)}${rcShiftOnly() ? '' : `<a class="hub-card" href="https://otpclif.mn"><span class="hub-ic">${icLif}</span><span class="hub-t">LIF мэдээлэл</span><span class="hub-s">otpclif.mn</span><span class="hub-go">Нэвтрэх →</span></a>`}</div></main>${ny ? '<div class="ny-ground" aria-hidden="true"></div>' : ''}</div>`;
 }
 function viewLogin(){
