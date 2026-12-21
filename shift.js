@@ -535,17 +535,32 @@ function rcNotify(h){
     }
   } catch(e){ console.warn('notify', e); }
 }
+// Egress хэмнэх: бүх өгөгдлийг дахин татахын оронд rc_ver (жижиг тоолуур)-оор өөрчлөлт байгаа эсэхийг шалгана.
+// rc_ver байхгүй (SQL ажиллаагүй) бол 5 минут тутам л бүрэн шинэчилнэ.
+async function rcStamp(){
+  if(RC.noVer) return null;
+  const r = await sb.from('rc_ver').select('v').eq('id', 1).maybeSingle();
+  if(r.error){ RC.noVer = true; return null; }
+  return r.data?.v ?? 0;
+}
+async function rcMaybeRefresh(){
+  if(S.module !== 'shift' || !(RC.loadedAt > 0) || document.visibilityState !== 'visible') return;
+  const v = await rcStamp();
+  if(v == null){ if(Date.now() - RC.loadedAt > 300000) await rcRefresh(true); return; }
+  if(RC.ver == null){ RC.ver = v; return; }
+  if(v !== RC.ver){ RC.ver = v; await rcRefresh(true); }
+}
 async function rcWatchTick(){
   if(DEMO || !sb || !RC.me || RC.watchBusy) return; RC.watchBusy = true;
   try{
     if(RC.seenId == null){ const r = await sb.from('rc_handovers').select('id').order('id', { ascending:false }).limit(1); if(!r.error) RC.seenId = r.data?.[0]?.id || 0; return; }
     const r = await sb.from('rc_handovers').select('id,from_name,from_email,subject,to_kind,to_value,to_dept,sender_id,created_at').gt('id', RC.seenId).order('id').limit(30);
-    if(r.error || !r.data.length){ if(!r.error && S.module === 'shift' && RC.loadedAt > 0 && Date.now() - RC.loadedAt > 25000 && document.visibilityState === 'visible') rcRefresh(true); return; }
+    if(r.error || !r.data.length){ if(!r.error) await rcMaybeRefresh(); return; }
     RC.seenId = r.data[r.data.length - 1].id;
     const mine = r.data.filter(h => h.sender_id !== S.user?.id && rcIsRecipient(h));
     for(const h of mine.slice(-3)) rcNotify(h);
     if(mine.length && S.module === 'shift' && RC.loadedAt > 0) rcRefresh(true);
-    else if(S.module === 'shift' && RC.loadedAt > 0 && Date.now() - RC.loadedAt > 25000 && document.visibilityState === 'visible') rcRefresh(true);  // бусдын хаасан, хүсэлт илгээснийг шинэчилнэ
+    else await rcMaybeRefresh();  // бусдын хаасан, хүсэлт илгээснийг шинэчилнэ
   } catch(e){ console.warn('watch', e); }
   finally{ RC.watchBusy = false; }
 }
@@ -581,6 +596,7 @@ function rcDeptId(){
 }
 async function rcLoad(){
   if(DEMO){ RC.loadedAt = Date.now(); return; }
+  const ver0 = await rcStamp();   // ачааллаас өмнөх хувилбар — ачааллын үеийн өөрчлөлт дараагийн шалгалтаар орж ирнэ
   const [m, h] = await Promise.all([
     sb.from('rc_members').select('*').order('full_name'),
     sb.from('rc_handovers').select('*').order('created_at', { ascending:false }).limit(2000)
@@ -607,6 +623,7 @@ async function rcLoad(){
   const tasks = t.data || [], posts = po.data || [], tlog = [], pfiles = [];
   for(let i = 0; i < tasks.length; i += 200){ const r = await sb.from('rc_task_log').select('*').in('task_id', tasks.slice(i, i + 200).map(x => x.id)); if(r.error) throw r.error; tlog.push(...r.data); }
   for(let i = 0; i < posts.length; i += 200){ const r = await sb.from('rc_post_files').select('*').in('post_id', posts.slice(i, i + 200).map(x => x.id)); if(r.error) throw r.error; pfiles.push(...r.data); }
+  if(ver0 != null) RC.ver = ver0;
   Object.assign(RC, { members:m.data, hs:h.data, atts, acks, hlog, cfiles, items, ifiles, tasks, tlog, posts, pfiles, loadedAt:Date.now() });
   const me = m.data.find(x => x.email === rcEmail()); if(me) RC.me = me.active ? me : null;
   RC.memExtra = !!m.data[0] && 'position' in m.data[0];
@@ -627,7 +644,7 @@ function rcOpen(){
   RC.loadedAt = 0; render(); window.scrollTo(0, 0);
 }
 document.addEventListener('visibilitychange', () => {
-  if(document.visibilityState === 'visible' && S.module === 'shift' && RC.loadedAt > 0 && Date.now() - RC.loadedAt > 60000) rcRefresh(true);
+  if(document.visibilityState === 'visible') rcMaybeRefresh();
 });
 
 /* ---------- нүүр хуудасны карт ---------- */
