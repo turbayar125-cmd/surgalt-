@@ -143,6 +143,6 @@ select status, return_message, start_time from cron.job_run_details order by sta
 ## Утас руу push мэдэгдэл (апп болгосон үед)
 
 - `sw.js` — service worker (мэдэгдэл үзүүлэх, дарахад handover нээх).
-- `supabase/functions/push/index.ts` — Supabase Edge Function «push» (web-push). Secrets: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `PUSH_SECRET`. «Verify JWT» унтраалттай.
+- `supabase/functions/push/index.ts` — Supabase Edge Function «push» (web-push). «Verify JWT» унтраалттай. Түлхүүрүүд Vault-д (vapid_public, vapid_private, push_secret).
 - Vault: `push_fn_url` = `https://<project>.supabase.co/functions/v1/push`, `push_secret` = PUSH_SECRET.
 - Утсан дээр: нүүр дэлгэцэнд нэмэх (iPhone: Safari → Share → Add to Home Screen; iOS 16.4+), апп-аас нэвтэрч «Мэдэгдэл асаах».

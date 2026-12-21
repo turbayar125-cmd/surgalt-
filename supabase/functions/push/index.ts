@@ -1,6 +1,7 @@
 // Supabase Edge Function: push
 // Ээлж солилтоос ирсэн хүсэлтээр тухайн хүмүүсийн утас руу Web Push мэдэгдэл илгээнэ.
-// Secrets: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, PUSH_SECRET  (SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY автоматаар байдаг)
+// Түлхүүрүүдийг Vault-аас уншина (rc_push_keys) — Edge Function-д secret нэмэх шаардлагагүй.
+// SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY автоматаар байдаг.
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -8,13 +9,16 @@ const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: 
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
-  if (req.headers.get("x-push-secret") !== Deno.env.get("PUSH_SECRET")) return json({ error: "unauthorized" }, 401);
+  const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const { data: k, error: ke } = await sb.rpc("rc_push_keys");
+  const keys = Array.isArray(k) ? k[0] : k;
+  if (ke || !keys?.vapid_private) return json({ error: "keys missing" }, 500);
+  if (req.headers.get("x-push-secret") !== keys.push_secret) return json({ error: "unauthorized" }, 401);
   const { to, title, body, url, tag } = await req.json().catch(() => ({}));
   const emails = (Array.isArray(to) ? to : [to]).map((x: string) => String(x || "").toLowerCase().trim()).filter(Boolean);
   if (!emails.length) return json({ sent: 0 });
 
-  webpush.setVapidDetails("mailto:noreply@otpclicenses.mn", Deno.env.get("VAPID_PUBLIC_KEY")!, Deno.env.get("VAPID_PRIVATE_KEY")!);
-  const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  webpush.setVapidDetails("mailto:noreply@otpclicenses.mn", keys.vapid_public, keys.vapid_private);
   const { data: subs, error } = await sb.from("rc_push_subs").select("id,endpoint,p256dh,auth").in("email", emails);
   if (error) return json({ error: error.message }, 500);
 

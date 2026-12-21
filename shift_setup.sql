@@ -1103,3 +1103,13 @@ begin
 end $$;
 revoke all on function public.rc_push_handover(bigint) from public, anon;
 grant execute on function public.rc_push_handover(bigint) to authenticated;
+
+-- Edge Function «push» түлхүүрээ эндээс уншина (зөвхөн service_role)
+create or replace function public.rc_push_keys() returns table(vapid_public text, vapid_private text, push_secret text)
+language sql stable security definer set search_path = public as $$
+  select (select decrypted_secret from vault.decrypted_secrets where name = 'vapid_public' limit 1),
+         (select decrypted_secret from vault.decrypted_secrets where name = 'vapid_private' limit 1),
+         (select decrypted_secret from vault.decrypted_secrets where name = 'push_secret' limit 1);
+$$;
+revoke all on function public.rc_push_keys() from public, anon, authenticated;
+grant execute on function public.rc_push_keys() to service_role;
