@@ -531,6 +531,30 @@ span.ob-empty{cursor:default}
 .hub-s{font-size:13px;color:#5b6b80;max-width:280px}
 .hub-go{margin-top:6px;font-size:13px;font-weight:600;color:#175e82}
 .hub-badge{margin-top:6px;font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;background:#fff4d6;color:#9a6a00}
+/* Шинэ оны чимэглэл */
+.hub.ny{position:relative;overflow:hidden}
+.ny-snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+.hub.ny>.hub-head,.hub.ny>.hub-main{position:relative;z-index:1}
+.ny-garland{position:absolute;left:0;right:0;top:0;height:40px;display:flex;justify-content:space-between;padding:0 12px;z-index:2;pointer-events:none;
+  background:radial-gradient(120% 40px at 50% -14px,transparent 30px,rgba(255,255,255,.25) 31px,transparent 32.5px) 0 0/72px 40px repeat-x}
+.ny-garland i{width:8px;height:12px;margin-top:14px;border-radius:50% 50% 45% 45%;background:#ff4d5e;box-shadow:0 0 10px 2px currentColor;color:#ff4d5e;animation:nyBlink 1.4s var(--d) infinite alternate}
+.ny-garland i:nth-child(4n+2){background:#ffd34d;color:#ffd34d}
+.ny-garland i:nth-child(4n+3){background:#46e08a;color:#46e08a}
+.ny-garland i:nth-child(4n){background:#5cc8ff;color:#5cc8ff}
+.ny-garland i:nth-child(odd){margin-top:20px}
+@keyframes nyBlink{from{opacity:.35;box-shadow:0 0 2px 0 currentColor}to{opacity:1;box-shadow:0 0 12px 3px currentColor}}
+.ny .hub-head{padding-top:44px}
+.ny-hello{font-size:14px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#ffd34d;margin-bottom:10px;text-shadow:0 0 14px rgba(255,211,77,.55)}
+.ny .hub-card{overflow:visible}
+.ny .hub-card::before{content:"";position:absolute;left:-5px;right:-5px;top:-9px;height:26px;pointer-events:none;border-radius:16px 16px 0 0;
+  background:radial-gradient(9px 11px at 12% 13px,#fff 96%,transparent),radial-gradient(7px 9px at 31% 13px,#fff 96%,transparent),radial-gradient(10px 13px at 52% 13px,#fff 96%,transparent),radial-gradient(7px 9px at 71% 13px,#fff 96%,transparent),radial-gradient(9px 12px at 88% 13px,#fff 96%,transparent),linear-gradient(#fff,#fff) 0 0/100% 14px no-repeat;
+  filter:drop-shadow(0 3px 2px rgba(23,94,130,.28)) drop-shadow(0 -1px 2px rgba(0,0,0,.15))}
+.ny .hub-ic{position:relative}
+.ny .hub-ic::after{content:"";position:absolute;right:-14px;top:-17px;width:40px;height:40px;pointer-events:none;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 15C5 8 9 3 15 3c3 0 5 2 6 5-2-1-4-1-5 1-1 2-1 4-1 6z' fill='%23d62839'/%3E%3Crect x='3' y='14' width='14' height='4' rx='2' fill='%23fff' stroke='%23dfe7ef' stroke-width='.6'/%3E%3Ccircle cx='21' cy='9' r='2.4' fill='%23fff' stroke='%23dfe7ef' stroke-width='.6'/%3E%3C/svg%3E") center/contain no-repeat;transform:rotate(18deg)}
+.ny-ground{position:absolute;left:0;right:0;bottom:0;height:70px;pointer-events:none;z-index:0;
+  background:radial-gradient(60% 70px at 15% 100%,rgba(255,255,255,.9),transparent 70%),radial-gradient(55% 60px at 60% 100%,rgba(255,255,255,.85),transparent 70%),radial-gradient(45% 55px at 95% 100%,rgba(255,255,255,.9),transparent 70%)}
+@media (prefers-reduced-motion:reduce){.ny-garland i{animation:none;opacity:1}}
 .hub-card.soon .hub-ic{background:#f1f3f6;color:#8a96a8}
 @media (max-width:600px){
   .hub-head{padding:calc(12px + env(safe-area-inset-top,0px)) 16px 12px}
@@ -564,7 +588,7 @@ span.ob-empty{cursor:default}
 <div id="confirm-root"></div>
 <div id="toasts" aria-live="polite"></div>
 
-<script src="shift.js?v=2026.12.21f"></script>
+<script src="shift.js?v=2026.12.22a"></script>
 <script>
 /* ============================================================
    ТОХИРГОО — Supabase-ийн мэдээллээ энд оруулна.
@@ -580,7 +604,7 @@ const PW_RECOVERY = /type=recovery/.test(location.hash + location.search);
 const DEMO = !CONFIG.SUPABASE_URL || !CONFIG.SUPABASE_ANON_KEY;
 const sb = (!DEMO && window.supabase) ? window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY) : null;
 
-const APP_VER = '2026.12.21f';
+const APP_VER = '2026.12.22a';
 const TABLES = { news_posts:'news', booking_items:'bitems', training_bookings:'books', departments:'depts', employees:'emps', training_types:'types', trainings:'trs', reminder_log:'logs', org_nodes:'nodes', deleted_trainings:'dels', green_hats:'gh' };
 const S = {
   ready:false, auth:null, user:null, view:'dash',
@@ -1070,7 +1094,7 @@ function render(){
   if(S.module === 'training' && rcShiftOnly()) S.module = null; // зөвхөн ээлж солилтын эрхтэй хүн сургалтын хэсэгт орохгүй
   document.body.classList.toggle('in-app', S.module === 'training' || S.module === 'shift');
   if(S.module === 'shift'){ document.body.classList.remove('ro'); app.innerHTML = viewShift(); rcAfter(); return; }
-  if(S.module !== 'training'){ document.body.classList.remove('ro'); app.innerHTML = viewHub(); return; }
+  if(S.module !== 'training'){ document.body.classList.remove('ro'); app.innerHTML = viewHub(); nySnow(); return; }
   const bad = activeCurrent().filter(c => c.status === 'bad').length;
   document.body.classList.toggle('ro', !S.admin);
   if(!S.admin && S.view === 'settings') S.view = 'dash';
@@ -1216,6 +1240,32 @@ async function applyGhImport(){
   try{ await saveSettings({ last_gh:{ at, file } }); } catch{ S.settings.last_gh = { at, file }; }
   return true;
 }
+// Шинэ оны чимэглэл: 12/1 – 1/15 хооронд нүүр хуудсанд цас, гэрлэн чимэглэл
+function nyOn(){ const d = new Date(), m = d.getMonth(), day = d.getDate(); return m === 11 || (m === 0 && day <= 15); }
+function nyYear(){ const d = new Date(); return d.getMonth() === 11 ? d.getFullYear() + 1 : d.getFullYear(); }
+function nySnow(){
+  const hub = document.querySelector('.hub.ny'); if(!hub || hub.querySelector('.ny-snow')) return;
+  const cv = document.createElement('canvas'); cv.className = 'ny-snow'; cv.setAttribute('aria-hidden', 'true'); hub.prepend(cv);
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches, ctx = cv.getContext('2d');
+  let W = 0, H = 0, dpr = Math.min(devicePixelRatio || 1, 2), flakes = [];
+  const size = () => { W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const n = Math.round(Math.min(160, W * H / 9000)); while(flakes.length < n) flakes.push(mk(true)); flakes.length = n; };
+  const mk = top => ({ x:Math.random() * W, y:top ? Math.random() * H : -10, r:1 + Math.random() * 2.6, v:.4 + Math.random() * 1.1, w:Math.random() * 6.28, o:.45 + Math.random() * .5 });
+  size(); addEventListener('resize', size);
+  let t0 = 0;
+  const draw = t => {
+    if(!cv.isConnected){ removeEventListener('resize', size); return; }   // нүүрээс гарвал зогсоно
+    const dt = Math.min(3, (t - (t0 || t)) / 16.7); t0 = t;
+    ctx.clearRect(0, 0, W, H);
+    for(const f of flakes){
+      if(!still){ f.y += f.v * dt; f.w += .02 * dt; f.x += Math.sin(f.w) * .45 * dt; if(f.y > H + 6){ Object.assign(f, mk(false)); } if(f.x > W + 6) f.x = -6; if(f.x < -6) f.x = W + 6; }
+      ctx.globalAlpha = f.o; ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.283); ctx.fillStyle = '#fff'; ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    if(!still) requestAnimationFrame(draw);
+  };
+  requestAnimationFrame(draw);
+}
 // Нэвтэрсний дараах нүүр: модуль сонгох (Ээлж солилт · Сургалт)
 function viewHub(){
   const mod = (k, title, sub, icon, soon) => `<button class="hub-card ${soon ? 'soon' : ''}" data-act="hub-open" data-m="${k}">
@@ -1223,10 +1273,12 @@ function viewHub(){
   const icShift = '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></svg>';
   const icTrain = '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10L12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2.5 9 2.5 12 0v-5"/><path d="M22 10v6"/></svg>';
   const icLif = '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="13" rx="1.5"/><path d="M12 16v3M7 21l5-2 5 2M12 1v2"/><path d="M6 12l3-3 2.5 2L16 7"/></svg>';
-  return `<div class="hub">
+  const ny = nyOn();
+  return `<div class="hub${ny ? ' ny' : ''}">
+    ${ny ? `<div class="ny-garland" aria-hidden="true">${Array.from({ length:28 }, (_, i) => `<i style="--d:${(i % 4) * .35}s"></i>`).join('')}</div>` : ''}
     <header class="hub-head"><img src="logo-dark.png" alt="Premium" class="hub-logo"><span class="hub-user">${esc(S.user?.email || (DEMO ? 'Демо горим' : ''))}${DEMO ? '' : `<button class="btn btn-sm" data-act="pw-change">Нууц үг солих</button><button class="btn btn-sm" data-act="logout">Гарах</button>`}</span></header>
-    <main class="hub-main"><h1>Тавтай морил</h1><p>Орох хэсгээ сонгоно уу</p>
-      <div class="hub-grid">${rcHubCard(mod, icShift)}${rcShiftOnly() ? '' : mod('training', 'Сургалтын мэдээлэл', 'Сургалт, эрхийн үнэмлэх, ногоон малгай, албаны бүтэц', icTrain, false)}${rcShiftOnly() ? '' : `<a class="hub-card" href="https://otpclif.mn"><span class="hub-ic">${icLif}</span><span class="hub-t">LIF мэдээлэл</span><span class="hub-s">otpclif.mn</span><span class="hub-go">Нэвтрэх →</span></a>`}</div></main></div>`;
+    <main class="hub-main">${ny ? `<div class="ny-hello">✦ ${nyYear()} оны мэнд хүргэе ✦</div>` : ''}<h1>Тавтай морил</h1><p>Орох хэсгээ сонгоно уу</p>
+      <div class="hub-grid">${rcHubCard(mod, icShift)}${rcShiftOnly() ? '' : mod('training', 'Сургалтын мэдээлэл', 'Сургалт, эрхийн үнэмлэх, ногоон малгай, албаны бүтэц', icTrain, false)}${rcShiftOnly() ? '' : `<a class="hub-card" href="https://otpclif.mn"><span class="hub-ic">${icLif}</span><span class="hub-t">LIF мэдээлэл</span><span class="hub-s">otpclif.mn</span><span class="hub-go">Нэвтрэх →</span></a>`}</div></main>${ny ? '<div class="ny-ground" aria-hidden="true"></div>' : ''}</div>`;
 }
 function viewLogin(){
   return `<div class="login"><div class="panel"><div class="panel-body" style="display:flex;flex-direction:column;gap:16px">
