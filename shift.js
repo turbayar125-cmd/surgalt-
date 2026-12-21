@@ -38,6 +38,7 @@ const RCI = {
 };
 
 RCI.tasks = RCI.task;
+RCI.more = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>';
 RCI.bell = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>';
 RCI.depts = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-5h6v5M9 10h.01M15 10h.01"/></svg>';
 
@@ -171,6 +172,83 @@ RCI.depts = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke=
 .rc-bell:not(.on):not(.off){color:#ffd166}
 .rc-del{color:#b42318;border-color:#f1c0bb;background:transparent}
 .rc-del:hover{background:#fdecea}
+.rc-mbar,.rc-tabbar{display:none}
+@media (max-width:760px){
+  body.in-rc{background:var(--bg)}
+  .shell.rc{display:block}
+  .shell.rc>.side{display:none}
+  .rc-mbar{display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:30;padding:calc(8px + env(safe-area-inset-top,0px)) 14px 8px;background:#0f2238;color:#fff;box-shadow:0 2px 10px rgba(5,20,40,.25)}
+  .rc-mb-logo{border:0;background:rgba(255,255,255,.1);width:38px;height:38px;border-radius:11px;display:grid;place-items:center;flex:none;cursor:pointer}
+  .rc-mb-logo img{width:22px;height:22px}
+  .rc-mb-t{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.2}
+  .rc-mb-t b{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rc-mb-t small{font-size:12px;color:#9fb4cc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rc-mb-ic{border:0;background:none;color:#cfe0f2;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;cursor:pointer}
+  .rc-mb-ic svg{width:20px;height:20px}
+  .rc-mb-av{border:0;background:none;padding:0;cursor:pointer;flex:none;border-radius:50%;box-shadow:0 0 0 2px rgba(255,255,255,.35)}
+  .rc-mb-av .av{width:36px;height:36px}
+  .shell.rc .main{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+  .shell.rc .wrap{padding:14px 14px 0;gap:14px}
+  .rc-tabbar{display:grid;grid-template-columns:repeat(5,1fr);align-items:end;position:fixed;left:0;right:0;bottom:0;z-index:40;background:rgba(255,255,255,.97);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));box-shadow:0 -4px 18px rgba(10,30,60,.08)}
+  .rc-tab{position:relative;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0 2px;color:#7a8497;font-size:11px;font-weight:600;cursor:pointer;min-height:50px;justify-content:center}
+  .rc-tab svg{width:22px;height:22px}
+  .rc-tab.on{color:#16324f}
+  .rc-tab.on::before{content:"";position:absolute;top:-6px;left:28%;right:28%;height:3px;border-radius:0 0 3px 3px;background:#d7262e}
+  .rc-tab i{position:absolute;top:2px;left:calc(50% + 6px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#d7262e;color:#fff;font-style:normal;font-size:10.5px;line-height:18px;text-align:center;box-shadow:0 0 0 2px #fff}
+  .rc-fab{justify-self:center;width:56px;height:56px;margin-top:-26px;border:0;border-radius:50%;background:linear-gradient(145deg,#e0343c,#b81c24);color:#fff;font-size:30px;line-height:1;cursor:pointer;box-shadow:0 8px 18px rgba(200,30,40,.38),0 0 0 5px #fff;display:grid;place-items:center}
+  .rc-fab span{margin-top:-3px}
+  body.in-rc #toasts{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
+  /* хуудасны гарчиг */
+  .shell.rc .page-head h1{font-size:21px}
+  .shell.rc .page-head p{font-size:13px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .shell.rc .page-head{align-items:center}
+  /* шүүлтүүрийн товчнууд хэвтээ гүйлгэнэ */
+  .shell.rc .rc-tabs,.shell.rc .toolbar>span,.shell.rc .rc-fts{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:2px}
+  .shell.rc .rc-tabs::-webkit-scrollbar,.shell.rc .toolbar>span::-webkit-scrollbar,.shell.rc .rc-fts::-webkit-scrollbar{display:none}
+  .shell.rc .rc-tabs .btn,.shell.rc .toolbar .btn{flex:none;border-radius:999px}
+  .shell.rc .btn{min-height:40px}
+  .shell.rc .btn-sm{min-height:34px}
+  .shell.rc .inp,.shell.rc select.inp,.shell.rc textarea.inp{font-size:16px;padding:10px 12px}
+  .shell.rc .rc-row{border-radius:14px}
+  /* цонх — доороос гарах бүтэн дэлгэцийн sheet */
+  body.in-rc .ovl{padding:0;align-items:flex-end}
+  body.in-rc .ovl .modal{max-width:none!important;width:100%;margin:0;border-radius:18px 18px 0 0;min-height:60vh;max-height:calc(100vh - env(safe-area-inset-top,0px) - 12px);display:flex;flex-direction:column;animation:rcsheet .22s ease-out}
+  body.in-rc .ovl .modal .m-body{overflow-y:auto;padding:14px 14px calc(18px + env(safe-area-inset-bottom,0px));flex:1}
+  body.in-rc .ovl .modal .m-head{position:relative;padding:16px 14px 12px}
+  body.in-rc .ovl .modal .m-head::before{content:"";position:absolute;top:6px;left:50%;width:40px;height:4px;margin-left:-20px;border-radius:2px;background:#d5dbe5}
+  @keyframes rcsheet{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+  @media (prefers-reduced-motion:reduce){body.in-rc .ovl .modal{animation:none}}
+  /* мөрийн хүснэгт — карт */
+  .rc-ith{display:none!important}
+  .rc-itr{grid-template-columns:30px auto minmax(0,1fr) auto!important;grid-template-areas:"c k t t" "c s s b";row-gap:8px!important;padding:10px!important}
+  .rc-itr>span:nth-child(1){grid-area:c;align-self:start;padding-top:2px}
+  .rc-itr>span:nth-child(2){grid-area:k}
+  .rc-itr>span:nth-child(3){grid-area:t}
+  .rc-itr>span:nth-child(4){grid-area:s}
+  .rc-itr>span:nth-child(5){grid-area:b;justify-content:flex-end;display:flex;gap:4px}
+  .rc-itr .rc-its{width:100%;max-width:200px}
+  .rc-itr .rc-ib{width:36px;height:36px}
+  .rc-bar{margin:0 -14px;padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));box-shadow:0 -6px 14px rgba(10,30,60,.06)}
+  .rc-bar>span{display:flex;flex-wrap:wrap;gap:8px;width:100%}
+  .rc-bar>span>.btn{flex:1 1 calc(50% - 4px)}
+  .rc-bar>span:empty{display:none}
+  .rc-bar [data-act=close]{display:none}
+  .rc-bar .btn{min-height:44px;font-size:14px}
+  /* цэс */
+  .rc-menu{display:flex;flex-direction:column;gap:14px}
+  .rc-mme{display:flex;gap:12px;align-items:center;padding:4px 2px 12px;border-bottom:1px solid var(--line-2)}
+  .rc-mme span{display:flex;flex-direction:column;min-width:0}
+  .rc-mme b{font-size:16px}.rc-mme small{color:var(--muted);font-size:12.5px;overflow:hidden;text-overflow:ellipsis}
+  .rc-mgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+  .rc-mi{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--surface);font-weight:600;font-size:14px;text-align:left;cursor:pointer;color:var(--fg)}
+  .rc-mi svg{width:22px;height:22px;color:#16324f}
+  .rc-mi i{position:absolute;top:10px;right:10px;background:#d7262e;color:#fff;font-style:normal;font-size:11px;border-radius:9px;padding:1px 7px}
+  .rc-mlist{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  .rc-ml{display:flex;align-items:center;gap:12px;padding:14px;border:0;border-top:1px solid var(--line-2);background:var(--surface);font-size:15px;text-align:left;cursor:pointer;color:var(--fg)}
+  .rc-ml:first-child{border-top:0}
+  .rc-ml svg{width:20px;height:20px;color:var(--muted)}
+  .rc-ml.bad,.rc-ml.bad svg{color:#b42318}
+}
 .rc-rp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .rc-rp-i{display:flex;flex-direction:column;align-items:center;gap:2px;border:1px solid var(--line);border-radius:12px;padding:10px 6px;cursor:pointer;background:var(--surface);position:relative}
 .rc-rp-i:hover{border-color:var(--faint)}
@@ -535,6 +613,8 @@ function rcHubCard(mod, icon){
 }
 
 /* ---------- үндсэн харагдац ---------- */
+const RC_VTITLE = { home:'Нүүр', ho:'Handover', depts:'Алба', tasks:'Task Assignment', items:'Үргэлжлүүлэх ажил', board:'Information Board', hist:'History', members:'Хэрэглэгчид' };
+const rcTab = (v, l, ic, cur, n, key) => `<button class="rc-tab ${cur === (key || v) ? 'on' : ''}" data-act="rc-nav" data-v="${v}" ${cur === (key || v) ? 'aria-current="page"' : ''}>${ic}<span>${l}</span>${n ? `<i>${n}</i>` : ''}</button>`;
 function viewShift(){
   if(!rcAccess()) return `<div class="rc-lock"><h1 style="font-size:22px">Ээлж солилтын мэдээлэл</h1><p class="muted">Танд энэ хэсгийн эрх алга. Админтай холбогдоно уу.</p><button class="btn" data-act="hub-home">Нүүр хуудас руу буцах</button></div>`;
   if(!RC.loadedAt){ if(!RC.loading) setTimeout(() => rcRefresh(), 0); return `<div class="login" style="background:none"><div class="spinner" role="status" aria-label="Ачаалж байна"></div></div>`; }
@@ -552,7 +632,17 @@ function viewShift(){
       <nav class="nav" aria-label="Цэс">${nav.map(([k, l, n]) => `<button data-act="rc-nav" data-v="${k === 'ho' ? (pend ? 'in' : 'new') : k}" ${cur === k ? 'aria-current="page"' : ''}>${RCI[k]}<span class="lbl">${l}</span>${n ? `<span class="badge"${k === 'board' ? ' style="background:#3d7be0"' : ''}>${n}</span>` : ''}</button>`).join('')}</nav>
       <div class="side-foot">${DEMO ? '<span>Демо горим</span>' : `<span class="role ${S.admin ? 'adm' : 'view'}">${me ? esc([me.dept, me.roster ? 'Roster ' + me.roster : ''].filter(Boolean).join(' · ') || 'Хэрэглэгч') : 'Админ'}${RC_ROLE[me?.role] ? ' · ' + RC_ROLE[me.role] : ''}</span><span class="who-email">${esc(S.user?.email || '')}</span>${me ? (() => { const st = rcNotifState(); return `<button class="logout rc-bell ${st.mute ? 'off' : st.p === 'granted' ? 'on' : ''}" data-act="rc-notif" title="${st.label}" aria-label="${st.label}">${RCI.bell}<span class="lbl">${st.label}</span></button>`; })() : ''}<button class="logout" data-act="pw-change" title="Нууц үг солих" aria-label="Нууц үг солих">${I.lock}<span class="lbl">Нууц үг солих</span></button><button class="logout" data-act="logout" title="Системээс гарах" aria-label="Системээс гарах">${I.out}<span class="lbl">Системээс гарах</span></button>`}</div>
     </aside>
+    <header class="rc-mbar"><button class="rc-mb-logo" data-act="hub-home" aria-label="Үндсэн нүүр хуудас"><img src="logo-mark.png" alt=""></button>
+      <div class="rc-mb-t"><b>${esc(RC_VTITLE[cur] || 'Ээлж солилт')}</b><small>${esc(me ? [me.dept, me.roster ? 'Roster ' + me.roster : ''].filter(Boolean).join(' · ') : 'Ээлж солилтын мэдээлэл')}</small></div>
+      <button class="rc-mb-ic" data-act="rc-refresh" aria-label="Шинэчлэх">${RCD.re || '↻'}</button>
+      <button class="rc-mb-av" data-act="rc-menu" aria-label="Цэс, тохиргоо">${me ? avatar(rcProf(me), 'sm') : RCI.members}</button></header>
     <main class="main"><div class="wrap">${DEMO ? '<div class="demo-bar"><b>Демо горим.</b><span>Жишээ өгөгдөл. Өөрчлөлт хадгалагдахгүй.</span></div>' : ''}${RC_VIEWS[RC.view]()}</div></main>
+    <nav class="rc-tabbar" aria-label="Үндсэн цэс">
+      ${me ? rcTab('home', 'Нүүр', RCI.home, cur) + rcTab(pend ? 'in' : 'out', 'Handover', RCI.ho, cur, pend, 'ho') : rcTab('hist', 'History', RCI.hist, cur)}
+      ${me ? `<button class="rc-fab" data-act="rc-nav" data-v="new" aria-label="Шинэ handover"><span>+</span></button>` : ''}
+      ${rcTab('tasks', 'Ажил', RCI.tasks, cur, myOpen)}
+      <button class="rc-tab ${['items','board','hist','depts','members'].includes(cur) ? 'on' : ''}" data-act="rc-menu" aria-label="Бусад цэс">${RCI.more}<span>Цэс</span>${(rcItemStats('me').todo || 0) + unread ? `<i>${(rcItemStats('me').todo || 0) + unread}</i>` : ''}</button>
+    </nav>
   </div>`;
 }
 
@@ -1124,6 +1214,8 @@ function rcDeepLink(){
     if(!RC.me && !S.admin) return; S.module = 'shift'; try{ sessionStorage.setItem('pc_module', 'shift'); } catch{} RC.deepHo = id; } catch{}
 }
 function rcAfter(){
+  document.body.classList.toggle('in-rc', S.module === 'shift');
+  { const tc = document.querySelector('meta[name="theme-color"]'); if(tc){ if(!tc.dataset.def) tc.dataset.def = tc.content; tc.content = S.module === 'shift' && innerWidth <= 760 ? '#0f2238' : tc.dataset.def; } }
   if(S.module !== 'shift') return;
   if(RC.view === 'home') requestAnimationFrame(rcMapDraw);
   if(RC.deepHo && RC.loadedAt){ const id = RC.deepHo; RC.deepHo = null; if(RC.hs.some(h => h.id === id)) setTimeout(() => ACT['rc-open']({ dataset:{ id:String(id) } }), 0); else toast('Энэ handover олдсонгүй эсвэл танд харагдахгүй байна', 'bad'); }
@@ -1377,6 +1469,23 @@ const RC_ACT = {
       RC.hs = RC.hs.filter(x => x.id !== id); RC.tasks.forEach(t => { if(t.handover_id === id) t.handover_id = null; });
       return true; }, 'Handover устгагдлаа');
     if(ok){ closeModal(); render(); } },
+  'rc-menu': () => { const me = RC.me, st = rcNotifState(), it = (v, ic, l, n) => `<button class="rc-mi" data-act="rc-menu-go" data-v="${v}">${ic}<span>${l}</span>${n ? `<i>${n}</i>` : ''}</button>`;
+    openModal({ title:'Цэс', body:`<div class="rc-menu">
+      ${me ? `<div class="rc-mme">${avatar(rcProf(me), 'lg')}<span><b>${esc(me.full_name)}</b><small>${esc(rcProf(me).position || '')}${me.dept ? ' · ' + esc(me.dept) : ''}${me.roster ? ' · Roster ' + esc(me.roster) : ''}</small><small>${esc(S.user?.email || '')}</small></span></div>` : ''}
+      <div class="rc-mgrid">
+        ${RC.items.length || !RC.noItems ? it('items', RCI.items || RCD.list, 'Үргэлжлүүлэх ажил', rcItemStats('me').todo) : ''}
+        ${RC.hasBoard ? it('board', RCI.board, 'Information Board', rcUnreadPosts().length) : ''}
+        ${it('hist', RCI.hist, 'History')}
+        ${rcOverseer() ? it('depts', RCI.depts, 'Алба') : ''}
+        ${S.admin ? it('members', RCI.members, 'Хэрэглэгчид') : ''}
+      </div>
+      <div class="rc-mlist">
+        ${me && !DEMO ? `<button class="rc-ml" data-act="rc-notif">${RCI.bell}<span>${st.label}</span></button>` : ''}
+        ${!DEMO ? `<button class="rc-ml" data-act="pw-change">${I.lock}<span>Нууц үг солих</span></button>` : ''}
+        <button class="rc-ml" data-act="hub-home"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg><span>Үндсэн нүүр (Сургалт, LIF)</span></button>
+        ${!DEMO ? `<button class="rc-ml bad" data-act="logout"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg><span>Гарах</span></button>` : ''}
+      </div></div>` }); },
+  'rc-menu-go': a => { closeModal(); ACT['rc-nav']({ dataset:{ v:a.dataset.v } }); },
   'rc-tf': a => { RC.tf[a.dataset.k] = a.dataset.v; render(); },
   'rc-barch': a => { RC.bArch = a.dataset.v === '1'; render(); },
   'rc-task-new': () => { if(!RC.me) return; openModal({ title:'Ажил даалгах', body:rcTaskForm() }); },
