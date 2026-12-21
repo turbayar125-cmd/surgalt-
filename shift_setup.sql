@@ -991,3 +991,55 @@ begin
 end $$;
 revoke all on function public.rc_delete_post(bigint) from public, anon;
 grant execute on function public.rc_delete_post(bigint) to authenticated;
+
+-- =====================================================================
+--  Хадгалсны дараа засах: илгээгч (эсвэл админ) хаагдаагүй handover-ын гарчиг, огноо,
+--  гүйцэтгэсэн ажил, анхааруулгыг засна; мөрийг нэг нэгээр нь устгана.
+-- =====================================================================
+create or replace function public.rc_can_edit_ho(hid bigint) returns boolean
+language sql stable security definer set search_path = public as $$
+  select hid is not null and exists (select 1 from public.rc_handovers h where h.id = hid and h.status <> 'completed'
+    and (h.sender_id = auth.uid() or public.is_admin()));
+$$;
+revoke all on function public.rc_can_edit_ho(bigint) from public, anon;
+grant execute on function public.rc_can_edit_ho(bigint) to authenticated;
+
+create or replace function public.rc_edit_handover(hid bigint, p_subject text, p_shift date, p_due date, p_done text, p_info text) returns public.rc_handovers
+language plpgsql security definer set search_path = public as $$
+declare h public.rc_handovers; ch text := '';
+begin
+  if not public.rc_can_edit_ho(hid) then raise exception 'Засах эрхгүй (зөвхөн илгээгч, хаагдаагүй handover)'; end if;
+  if nullif(trim(p_subject), '') is null then raise exception 'Гарчиг хоосон байж болохгүй'; end if;
+  select * into h from public.rc_handovers where id = hid;
+  if h.subject is distinct from trim(p_subject) then ch := ch || 'гарчиг, '; end if;
+  if h.shift_date is distinct from p_shift then ch := ch || 'ээлжийн огноо, '; end if;
+  if h.due_date is distinct from p_due then ch := ch || 'дуусгах хугацаа, '; end if;
+  if coalesce(h.done, '') is distinct from coalesce(nullif(trim(p_done), ''), '') then ch := ch || 'гүйцэтгэсэн ажил, '; end if;
+  if coalesce(h.info, '') is distinct from coalesce(nullif(trim(p_info), ''), '') then ch := ch || 'анхааруулга, '; end if;
+  update public.rc_handovers set subject = left(trim(p_subject), 300), shift_date = coalesce(p_shift, shift_date), due_date = p_due,
+    done = nullif(trim(p_done), ''), info = nullif(trim(p_info), '') where id = hid returning * into h;
+  if ch <> '' then insert into public.rc_handover_log (handover_id, action, note) values (hid, 'item', 'Handover засварлав: ' || rtrim(ch, ', ')); end if;
+  return h;
+end $$;
+revoke all on function public.rc_edit_handover(bigint, text, date, date, text, text) from public, anon;
+grant execute on function public.rc_edit_handover(bigint, text, date, date, text, text) to authenticated;
+
+create or replace function public.rc_delete_item(iid bigint) returns text
+language plpgsql security definer set search_path = public as $$
+declare it public.rc_handover_items;
+begin
+  select * into it from public.rc_handover_items where id = iid;
+  if it.id is null then raise exception 'Мөр олдсонгүй'; end if;
+  if not public.rc_can_edit_ho(it.handover_id) then raise exception 'Мөр устгах эрхгүй (зөвхөн илгээгч, хаагдаагүй handover)'; end if;
+  delete from public.rc_item_files where item_id = iid;
+  delete from public.rc_handover_items where id = iid;
+  insert into public.rc_handover_log (handover_id, action, note) values (it.handover_id, 'item', 'T-' || lpad(it.seq::text, 3, '0') || ' устгав: ' || it.text);
+  return 'deleted';
+end $$;
+revoke all on function public.rc_delete_item(bigint) from public, anon;
+grant execute on function public.rc_delete_item(bigint) to authenticated;
+
+-- Мөрийн файлыг устгахын тулд storage-ийн устгах эрхэд мөр засах эрхийг нэмнэ
+drop policy if exists "rc_files_delete_item" on storage.objects;
+create policy "rc_files_delete_item" on storage.objects for delete to authenticated
+  using (bucket_id = 'shift-files' and public.rc_can_edit_ho(public.rc_item_hid(public.rc_item_path_id(name))));
