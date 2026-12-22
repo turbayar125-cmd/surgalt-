@@ -238,32 +238,39 @@ RCI.depts = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke=
 .mb-rowt{flex:1;min-width:0;display:flex;flex-direction:column}.mb-rowt b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mb-rowt small{color:var(--muted)}
 @media (max-width:760px){.mb-strip{padding:8px 12px;background:#fff}}
 @media (prefers-reduced-motion:reduce){.mb-slide{transition:none}}
-/* Онцлох хүн — бөмбөлөг тоглоом */
-.mb-slide.sp{background:radial-gradient(120% 70% at 50% 0%,#1f4f86 0%,#0f2238 55%,#081321 100%);align-items:center;overflow:hidden}
-.sp-snow{position:absolute;inset:0;background-image:radial-gradient(2px 2px at 20% 30%,#fff 50%,transparent),radial-gradient(1.5px 1.5px at 70% 20%,#fff 50%,transparent),radial-gradient(2px 2px at 40% 70%,#fff 50%,transparent),radial-gradient(1.5px 1.5px at 85% 60%,#fff 50%,transparent),radial-gradient(2px 2px at 10% 85%,#fff 50%,transparent),radial-gradient(1.5px 1.5px at 60% 90%,#fff 50%,transparent);background-size:100% 100%;opacity:.6;animation:spSnow 9s linear infinite}
-@keyframes spSnow{from{background-position:0 -120px}to{background-position:0 120px}}
-.sp-head{position:relative;align-self:stretch;padding:40px 16px 0;text-align:center}.sp-head .mb-tag{display:inline-block;background:#d62839;border-color:#ff6b7a}
-.sp-hang{position:relative;width:100%;flex:1;display:flex;flex-direction:column;align-items:center;margin-top:6px}
-.sp-mit{width:28%;position:relative;z-index:2;transform:rotate(180deg) scaleX(-1);filter:drop-shadow(0 4px 6px rgba(0,0,0,.4))}
-.sp-swing{display:flex;flex-direction:column;align-items:center;margin-top:-14px;transform-origin:50% 0;animation:spSwing 3.2s ease-in-out infinite alternate}
-@keyframes spSwing{from{transform:rotate(-12deg)}to{transform:rotate(12deg)}}
-.sp-str{display:block;width:2px;height:22px;background:linear-gradient(#ffd34d,#c99a1c)}
-.sp-orn{position:relative;width:min(150px,62cqw);aspect-ratio:1;transform-style:preserve-3d;animation:spSpin 9s ease-in-out infinite;perspective:600px}
+/* Онцлох хүн — гацуурын мөчрөөс унжсан бөмбөлөг */
 .mb-card{container-type:inline-size}
-@keyframes spSpin{0%,62%{transform:rotateY(0)}72%,90%{transform:rotateY(180deg)}100%{transform:rotateY(360deg)}}
-.sp-face{position:absolute;inset:0;border-radius:50%;backface-visibility:hidden;-webkit-backface-visibility:hidden;box-shadow:0 10px 24px rgba(0,0,0,.45),inset 0 0 0 5px #ffd34d,inset 0 0 0 8px #c8102e}
-.sp-front{overflow:hidden;background:#c8102e}
-.sp-front img{position:absolute;inset:8px;width:calc(100% - 16px);height:calc(100% - 16px);border-radius:50%;object-fit:cover;object-position:50% 25%}
+.mb-slide.sp{background:radial-gradient(90% 55% at 50% 42%,#2a1640 0%,#170c28 45%,#0b0716 100%);align-items:center;overflow:hidden}
+.sp-bokeh{position:absolute;inset:0;background:radial-gradient(18px 18px at 14% 22%,rgba(255,200,90,.35),transparent 70%),radial-gradient(26px 26px at 84% 16%,rgba(255,90,110,.28),transparent 70%),radial-gradient(14px 14px at 78% 66%,rgba(255,215,120,.35),transparent 70%),radial-gradient(22px 22px at 12% 70%,rgba(120,200,255,.22),transparent 70%),radial-gradient(12px 12px at 60% 88%,rgba(255,215,120,.3),transparent 70%),radial-gradient(30px 30px at 30% 92%,rgba(255,90,110,.18),transparent 70%);animation:spBokeh 7s ease-in-out infinite alternate}
+@keyframes spBokeh{to{transform:translateY(-10px);opacity:.75}}
+.sp-tw{position:absolute;width:10px;height:10px;transform:scale(var(--s));pointer-events:none;background:radial-gradient(circle,#fff 0 18%,transparent 20%),linear-gradient(#fff,#fff) 50% 50%/1.5px 100% no-repeat,linear-gradient(#fff,#fff) 50% 50%/100% 1.5px no-repeat;filter:drop-shadow(0 0 4px #ffe08a);animation:spTw 2.4s var(--d) ease-in-out infinite}
+@keyframes spTw{0%,100%{opacity:.15;transform:scale(calc(var(--s) * .5)) rotate(0)}50%{opacity:1;transform:scale(var(--s)) rotate(45deg)}}
+.sp-br{position:absolute;left:-4%;top:-6px;width:108%;height:auto;z-index:3;filter:drop-shadow(0 4px 4px rgba(0,0,0,.45))}
+.sp-hang{position:relative;width:100%;flex:1;display:flex;justify-content:center;padding-top:44px;z-index:4}
+.sp-swing{position:relative;display:flex;flex-direction:column;align-items:center;transform-origin:50% 0;animation:spSwing 3.4s ease-in-out infinite alternate}
+@keyframes spSwing{from{transform:rotate(-8deg)}to{transform:rotate(8deg)}}
+.sp-bow{width:60px;height:35px;flex:none;margin-bottom:-6px;position:relative;z-index:2;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}
+.sp-str{display:block;width:3px;height:16px;background:linear-gradient(90deg,#a87412,#ffe08a,#a87412)}
+.sp-glow{position:absolute;left:50%;top:70px;width:200px;height:200px;transform:translateX(-50%);border-radius:50%;background:radial-gradient(circle,rgba(255,200,90,.38),transparent 65%);pointer-events:none;animation:spGlow 3s ease-in-out infinite alternate}
+@keyframes spGlow{to{opacity:.55;transform:translateX(-50%) scale(1.08)}}
+.sp-orn{position:relative;width:min(150px,56cqw);aspect-ratio:1;transform-style:preserve-3d;animation:spSpin 10s ease-in-out infinite;margin-top:10px}
+@keyframes spSpin{0%,64%{transform:rotateY(0)}74%,90%{transform:rotateY(180deg)}100%{transform:rotateY(360deg)}}
+.sp-face{position:absolute;inset:0;border-radius:50%;backface-visibility:hidden;-webkit-backface-visibility:hidden;box-shadow:0 14px 30px rgba(0,0,0,.55),0 0 0 4px #f0c24b,0 0 0 6px #8a5a0a,0 0 22px 6px rgba(255,200,90,.35)}
+.sp-front{background:#2a1640}
+.sp-front img{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;object-fit:cover;object-position:50% 22%}
 .sp-ph{position:absolute;inset:0;display:grid;place-items:center;font-size:56px}
-.sp-gloss{position:absolute;inset:8px;border-radius:50%;background:radial-gradient(40% 30% at 32% 24%,rgba(255,255,255,.55),transparent 70%);pointer-events:none}
-.sp-back{transform:rotateY(180deg);background:repeating-linear-gradient(135deg,#c8102e 0 14px,#e2364a 14px 28px);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff}
-.sp-back b{font-size:34px;line-height:1}.sp-back small{font-weight:700;letter-spacing:.06em}
-.sp-cap{position:absolute;left:50%;top:-12px;width:26px;height:16px;transform:translateX(-50%);border-radius:4px 4px 2px 2px;background:linear-gradient(90deg,#b8860b,#ffd34d,#b8860b);z-index:3;box-shadow:0 2px 3px rgba(0,0,0,.4)}
-.sp-face{overflow:visible}.sp-front{overflow:visible}
-.sp-txt{position:relative;align-self:stretch;text-align:center;padding:10px 14px 26px}
-.sp-txt .mb-t{font-size:20px}.sp-txt .mb-s{font-size:13px}
-.mb-mini .sp-mit{width:30%}.mb-mini .sp-txt .mb-t{font-size:13px}.mb-mini .sp-head{padding:10px 10px 0}
-@media (prefers-reduced-motion:reduce){.sp-swing,.sp-orn,.sp-snow{animation:none}}
+.sp-gloss{position:absolute;inset:0;border-radius:50%;background:radial-gradient(38% 26% at 30% 20%,rgba(255,255,255,.6),transparent 70%),radial-gradient(70% 70% at 50% 50%,transparent 62%,rgba(0,0,0,.35));pointer-events:none}
+.sp-back{transform:rotateY(180deg);background:radial-gradient(circle at 35% 30%,#ff6b7a,#c8102e 45%,#7a0716);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#ffe08a}
+.sp-back::before{content:"";position:absolute;left:0;right:0;top:44%;height:14%;background:repeating-linear-gradient(90deg,#f0c24b 0 6px,#a87412 6px 8px);opacity:.85}
+.sp-back b{position:relative;font-size:30px;line-height:1;margin-top:-18%}.sp-back small{position:relative;font-weight:800;letter-spacing:.08em;margin-top:26%;color:#fff}
+.sp-cap{position:absolute;left:50%;top:-13px;width:30px;height:17px;transform:translateX(-50%);border-radius:5px 5px 3px 3px;background:linear-gradient(90deg,#8a5a0a,#ffe08a 45%,#c99a1c 60%,#8a5a0a);z-index:3;box-shadow:0 2px 3px rgba(0,0,0,.5)}
+.sp-txt{position:relative;z-index:2;align-self:stretch;text-align:center;padding:6px 14px 28px}
+.sp-tag{font-size:10.5px;font-weight:800;letter-spacing:.2em;text-transform:uppercase;color:#f0c24b}
+.sp-name{font-family:Georgia,"Times New Roman",serif;font-style:italic;font-weight:700;font-size:clamp(34px,17cqw,52px);line-height:1.05;margin-top:2px;background:linear-gradient(180deg,#fff6d6 0%,#f7d774 45%,#c99a1c 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 6px rgba(0,0,0,.5))}
+.sp-sub{font-size:13px;color:#e9dcff;opacity:.85;margin-top:2px}
+.mb-card:has(.sp.on) .mb-logo{opacity:0}
+.mb-mini .sp-orn{width:78px}.mb-mini .sp-glow{width:110px;height:110px;top:50px}.mb-mini .sp-name{font-size:24px}.mb-mini .sp-tag{font-size:7.5px;letter-spacing:.1em}.mb-mini .sp-bow{width:36px;height:21px}.mb-mini .sp-hang{padding-top:14px}
+@media (prefers-reduced-motion:reduce){.sp-swing,.sp-orn,.sp-bokeh,.sp-tw,.sp-glow{animation:none}}
 /* Newsfeed: өргөн дэлгэц дээр 3 багана (зүүн — товчлол, баруун — хамт олон) */
 .fb-cq{container-type:inline-size}
 .wrap:has(> .fb-cq){max-width:1180px}
@@ -1549,15 +1556,24 @@ function rcBannersLive(){
   const t = ymd(new Date());
   return (RC.banners || []).filter(b => b.active && (!b.starts || b.starts <= t) && (!b.ends || b.ends >= t));
 }
-// «Өнөөдрийн онцлох хүн»: Санта-гийн бээлий барьсан бөмбөлөг тоглоом дотор ажилтны зураг — савлаж, эргэнэ
-const RC_MITTEN = '<svg class="sp-mit" viewBox="0 0 120 110" aria-hidden="true"><path d="M30 96 C14 92 8 70 14 52 C20 32 38 18 58 16 C74 14 86 22 88 34 C98 30 110 36 108 48 C106 58 96 60 90 58 C92 74 86 92 70 98 Z" fill="#d62839"/><path d="M88 34 C98 30 110 36 108 48 C106 58 96 60 90 58" fill="none" stroke="#a81c2c" stroke-width="3"/><path d="M40 40 C52 30 66 28 76 34" fill="none" stroke="#f25a6a" stroke-width="5" stroke-linecap="round" opacity=".7"/><rect x="18" y="84" width="62" height="22" rx="11" fill="#fff"/><circle cx="30" cy="95" r="4" fill="#e9eef3"/><circle cx="48" cy="92" r="4" fill="#e9eef3"/><circle cx="66" cy="96" r="4" fill="#e9eef3"/></svg>';
+// «Өнөөдрийн онцлох хүн»: гацуурын мөчир дээрээс алтан туузаар унжсан бөмбөлөг тоглоом дотор зураг — савлаж, эргэнэ
+const RC_BRANCH = '<svg class="sp-br" viewBox="0 0 300 70" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><defs><linearGradient id="spNeedle" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f8f5b"/><stop offset="1" stop-color="#145c39"/></linearGradient></defs>'
+  + '<path d="M-10 18 Q150 40 310 14" stroke="#5b3a1e" stroke-width="5" fill="none"/>'
+  + Array.from({ length:26 }, (_, k) => { const x = -6 + k * 12.5, y = 18 + Math.sin(k / 25 * Math.PI) * 14; return `<path d="M${x} ${y} l-9 ${14 + (k % 3) * 3} M${x} ${y} l9 ${13 + (k % 2) * 4} M${x} ${y} l-3 ${17 + (k % 4) * 2} M${x} ${y} l4 -12 M${x} ${y} l-6 -10" stroke="${k % 2 ? '#2f8f5b' : '#1d6b43'}" stroke-width="3.2" stroke-linecap="round"/>`; }).join('')
+  + '<g><circle cx="58" cy="38" r="5" fill="#d62839"/><circle cx="66" cy="42" r="4.5" fill="#e8394d"/><circle cx="61" cy="46" r="4" fill="#b81d30"/><circle cx="236" cy="34" r="5" fill="#d62839"/><circle cx="244" cy="38" r="4.5" fill="#e8394d"/></g>'
+  + '<g fill="#fff" opacity=".9"><ellipse cx="40" cy="22" rx="14" ry="4"/><ellipse cx="120" cy="29" rx="18" ry="4.5"/><ellipse cx="200" cy="27" rx="16" ry="4"/><ellipse cx="270" cy="17" rx="12" ry="3.5"/></g></svg>';
+const RC_BOW = '<svg class="sp-bow" width="60" height="35" viewBox="0 0 80 46" aria-hidden="true"><path d="M40 22 C26 4 6 4 8 18 C10 30 28 28 40 22 Z" fill="#f0c24b" stroke="#a87412" stroke-width="2"/><path d="M40 22 C54 4 74 4 72 18 C70 30 52 28 40 22 Z" fill="#f0c24b" stroke="#a87412" stroke-width="2"/><path d="M38 24 L28 44 L34 42 L38 46 L40 26 Z M42 24 L52 44 L46 42 L42 46 L40 26 Z" fill="#c99a1c"/><circle cx="40" cy="22" r="6" fill="#f7d774" stroke="#a87412" stroke-width="1.5"/></svg>';
 function rcSpotSlide(b, i){
   const link = b.link_post || b.link_url;
+  const sparks = Array.from({ length:9 }, (_, k) => `<i class="sp-tw" style="left:${[8, 86, 16, 80, 6, 90, 22, 74, 50][k]}%;top:${[30, 26, 58, 54, 76, 72, 44, 40, 86][k]}%;--d:${(k * .37).toFixed(2)}s;--s:${[1, .7, .8, 1.1, .6, .9, .7, .8, .6][k]}"></i>`).join('');
   return `<div class="mb-slide sp${i === 0 ? ' on' : ''}">
-    <div class="sp-snow" aria-hidden="true"></div>
-    <div class="sp-head"><span class="mb-tag">${esc(b.tag || 'Өнөөдрийн онцлох хүн')}</span></div>
-    <div class="sp-hang">${RC_MITTEN}<div class="sp-swing"><i class="sp-str"></i><div class="sp-orn"><div class="sp-face sp-front"><span class="sp-cap"></span>${b.image_path ? `<img alt="${esc(b.title || '')}" data-rc-src="${esc(b.image_path)}">` : '<span class="sp-ph">⭐</span>'}<i class="sp-gloss"></i></div><div class="sp-face sp-back"><span class="sp-cap"></span><b>◆</b><small>premium</small></div></div></div></div>
-    <div class="sp-txt">${b.title ? `<div class="mb-t">${esc(b.title)}</div>` : ''}${b.sub ? `<div class="mb-s">${esc(b.sub).replace(/\n/g, '<br>')}</div>` : ''}</div>
+    <div class="sp-bokeh" aria-hidden="true"></div>${sparks}
+    ${RC_BRANCH}
+    <div class="sp-hang"><div class="sp-swing">${RC_BOW}<i class="sp-str"></i>
+      <div class="sp-glow"></div>
+      <div class="sp-orn"><div class="sp-face sp-front"><span class="sp-cap"></span>${b.image_path ? `<img alt="${esc(b.title || 'Онцлох хүн')}" data-rc-src="${esc(b.image_path)}">` : '<span class="sp-ph">⭐</span>'}<i class="sp-gloss"></i></div>
+        <div class="sp-face sp-back"><span class="sp-cap"></span><b>◆</b><small>premium</small></div></div></div></div>
+    <div class="sp-txt"><div class="sp-tag">✦ ${esc(b.tag || 'Өнөөдрийн онцлох хүн')} ✦</div>${b.title ? `<div class="sp-name">${esc(b.title)}</div>` : ''}${b.sub ? `<div class="sp-sub">${esc(b.sub)}</div>` : ''}</div>
     ${link ? `<button type="button" class="mb-hit" data-act="rc-banner-go" data-id="${b.id}" aria-label="${esc(b.title || 'Онцлох хүн')} — дэлгэрэнгүй"></button>` : ''}
   </div>`;
 }
