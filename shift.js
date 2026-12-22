@@ -204,6 +204,25 @@ RCI.depts = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke=
 .fb-lbn.prev{left:10px}.fb-lbn.next{right:10px}
 .fb-lbc{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);color:#fff;font-size:13px;background:rgba(0,0,0,.5);padding:2px 10px;border-radius:999px}
 @media (max-width:760px){.fb-wrap{margin:0 -6px}.fb-comp,.fb-post{border-radius:10px}.fb-text.big{font-size:20px}}
+/* Шинэ он хүртэл тоолуур */
+.ny-cd{position:relative;overflow:hidden;border-radius:12px;padding:14px 14px 16px;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:radial-gradient(90% 80% at 80% 0%,#2a5a96 0%,#13305a 50%,#0b1a33 100%);box-shadow:0 2px 10px rgba(0,0,0,.18);margin-bottom:12px}
+.ny-cd::before{content:"";position:absolute;inset:0;pointer-events:none;background-image:radial-gradient(1.6px 1.6px at 12% 30%,#fff 50%,transparent),radial-gradient(1.2px 1.2px at 40% 12%,#fff 50%,transparent),radial-gradient(1.8px 1.8px at 72% 40%,#fff 50%,transparent),radial-gradient(1.2px 1.2px at 90% 78%,#fff 50%,transparent),radial-gradient(1.6px 1.6px at 25% 85%,#fff 50%,transparent),radial-gradient(1.2px 1.2px at 58% 70%,#fff 50%,transparent);opacity:.7;animation:nyCdSnow 8s linear infinite}
+@keyframes nyCdSnow{from{background-position:0 -80px}to{background-position:0 80px}}
+.ny-cd-h{position:relative;font-size:14px;font-weight:600;opacity:.92;margin-bottom:10px}
+.ny-cd-h b{color:#ffd34d;font-size:16px}
+.ny-cd-row{position:relative;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.ny-cd-c{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:8px 2px 6px;text-align:center;backdrop-filter:blur(2px)}
+.ny-cd-c b{display:block;font-size:26px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;color:#fff}
+.ny-cd-c:first-child b{color:#ffd34d}
+.ny-cd-c small{display:block;font-size:11px;opacity:.75;margin-top:4px}
+.ny-cd-c b.flip{animation:nyFlip .45s ease}
+@keyframes nyFlip{0%{transform:translateY(-6px);opacity:.2}100%{transform:none;opacity:1}}
+.ny-cd-done{position:relative;font-size:20px;font-weight:800;text-align:center;padding:10px 0;color:#ffd34d}
+.ny-cd.slim{display:none;margin:0;border-radius:8px;padding:10px 12px}
+.ny-cd.slim .ny-cd-h{margin-bottom:6px;font-size:13px}.ny-cd.slim .ny-cd-c b{font-size:20px}.ny-cd.slim .ny-cd-c{padding:6px 2px 5px}
+@container (max-width:939px){.ny-cd.slim{display:block}}
+@media (max-width:760px){.ny-cd.slim{border-radius:0}}
+@media (prefers-reduced-motion:reduce){.ny-cd::before,.ny-cd-c b.flip{animation:none}}
 /* Баннер */
 .mb{display:flex;flex-direction:column;gap:12px;margin-bottom:8px}
 .mb-card{position:relative;border-radius:12px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.18);aspect-ratio:3/4;background:#0f2238;flex:none}
@@ -1545,10 +1564,33 @@ function rcBoard(){
   <div class="fb-top"><h1>${RC.bArch ? 'Архив' : 'Newsfeed'}</h1>
     ${RC.bArch ? `<button type="button" class="fb-chip" data-act="rc-barch" data-v="0">← Newsfeed</button>` : nArch ? `<button type="button" class="fb-chip" data-act="rc-barch" data-v="1">Архив (${nArch})</button>` : ''}
     <button type="button" class="fb-round" data-act="rc-refresh" aria-label="Шинэчлэх" title="Шинэчлэх"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 3v6h-6"/></svg></button></div>
-  ${!fa && !RC.bArch ? rcBannerStrip() : ''}
+  ${!fa && !RC.bArch ? rcCountdown(true) + rcBannerStrip() : ''}
   ${fa ? `<div class="fb-filter">${avatar(rcPersonProf(fa, fam?.full_name), 'sm')}<span><b>${esc(fam?.full_name || fa)}</b>-ийн мэдээ</span><button type="button" class="fb-chip" data-act="rc-fauthor" data-e="">✕ Бүгдийг харах</button></div>` : comp}
   <div class="fb-feed">${list.length ? list.map(p => rcPostCard(p, seen)).join('') : `<div class="fb-post fb-empty">${fa ? 'Энэ хүн одоогоор мэдээ нийтлээгүй байна.' : RC.bArch ? 'Архивласан мэдээ алга.' : 'Одоогоор мэдээ алга. Анхны мэдээгээ нийтлээрэй!'}</div>`}</div></div>${rcFeedRight()}</div></div>`;
 }
+// ===== Шинэ он хүртэл тоолуур (12/1 – 1/1): өдөр, цаг, минут, секунд хасагдаад явна =====
+function rcNyTarget(){ const d = new Date(); return d.getMonth() === 11 ? new Date(d.getFullYear() + 1, 0, 1) : null; }
+function rcCountdown(slim){
+  const d = new Date(), m = d.getMonth();
+  if(!(m === 11 || (m === 0 && d.getDate() === 1))) return '';
+  const yr = m === 11 ? d.getFullYear() + 1 : d.getFullYear();
+  return `<div class="ny-cd${slim ? ' slim' : ''}" data-nycd>
+    <div class="ny-cd-h">🎄 <b>${yr}</b> он гарахад</div>
+    <div class="ny-cd-row">${[['d','хоног'],['h','цаг'],['m','минут'],['s','секунд']].map(([k, l]) => `<div class="ny-cd-c"><b data-cd="${k}">--</b><small>${l}</small></div>`).join('')}</div>
+    <div class="ny-cd-done" hidden>🎉 Шинэ оны мэнд хүргэе!</div>
+  </div>`;
+}
+function rcCountdownTick(){
+  const els = document.querySelectorAll('[data-nycd]'); if(!els.length) return;
+  const t = rcNyTarget(), left = t ? t - Date.now() : 0;
+  els.forEach(el => {
+    if(left <= 0){ el.querySelector('.ny-cd-row').hidden = true; el.querySelector('.ny-cd-h').hidden = true; el.querySelector('.ny-cd-done').hidden = false; el.classList.add('done'); return; }
+    const sec = Math.floor(left / 1000), v = { d:Math.floor(sec / 86400), h:Math.floor(sec % 86400 / 3600), m:Math.floor(sec % 3600 / 60), s:sec % 60 };
+    for(const k in v){ const b = el.querySelector(`[data-cd="${k}"]`), txt = k === 'd' ? String(v[k]) : String(v[k]).padStart(2, '0'); if(b && b.textContent !== txt){ b.textContent = txt; if(k !== 's'){ b.classList.remove('flip'); void b.offsetWidth; b.classList.add('flip'); } } }
+  });
+}
+setInterval(rcCountdownTick, 1000);
+
 // ===== Баннер: баруун баганад 2 босоо баннер (тус бүр олон слайдтай, 6 сек тутам солигдоно) =====
 const RC_BTHEME = { navy:'radial-gradient(120% 80% at 80% 0%,#1f4f86 0%,#0f2238 55%,#0a1626 100%)', red:'linear-gradient(160deg,#c8102e 0%,#8d0b20 100%)', green:'linear-gradient(160deg,#0f7b5f 0%,#0a4d3c 100%)', gold:'linear-gradient(160deg,#f0b429 0%,#b7791f 100%)', purple:'linear-gradient(160deg,#6b3fa0 0%,#3d2066 100%)' };
 const RC_BTHEME_N = { navy:'Хар хөх', red:'Улаан', green:'Ногоон', gold:'Алтан шар', purple:'Ягаан' };
@@ -1571,7 +1613,7 @@ function rcSpotSlide(b, i){
     ${RC_BRANCH}
     <div class="sp-hang"><div class="sp-swing">${RC_BOW}<i class="sp-str"></i>
       <div class="sp-glow"></div>
-      <div class="sp-orn"><div class="sp-face sp-front"><span class="sp-cap"></span>${b.image_path ? `<img alt="${esc(b.title || 'Онцлох хүн')}" data-rc-src="${esc(b.image_path)}">` : '<span class="sp-ph">⭐</span>'}<i class="sp-gloss"></i></div>
+      <div class="sp-orn"><div class="sp-face sp-front"><span class="sp-cap"></span>${b.image_data ? `<img alt="${esc(b.title || 'Онцлох хүн')}" src="${esc(b.image_data)}">` : b.image_path ? `<img alt="${esc(b.title || 'Онцлох хүн')}" data-rc-src="${esc(b.image_path)}">` : '<span class="sp-ph">⭐</span>'}<i class="sp-gloss"></i></div>
         <div class="sp-face sp-back"><span class="sp-cap"></span><b>◆</b><small>premium</small></div></div></div></div>
     <div class="sp-txt"><div class="sp-tag">✦ ${esc(b.tag || 'Өнөөдрийн онцлох хүн')} ✦</div>${b.title ? `<div class="sp-name">${esc(b.title)}</div>` : ''}${b.sub ? `<div class="sp-sub">${esc(b.sub)}</div>` : ''}</div>
     ${link ? `<button type="button" class="mb-hit" data-act="rc-banner-go" data-id="${b.id}" aria-label="${esc(b.title || 'Онцлох хүн')} — дэлгэрэнгүй"></button>` : ''}
@@ -1579,10 +1621,10 @@ function rcSpotSlide(b, i){
 }
 function rcBannerSlide(b, i){
   if(b.kind === 'spot') return rcSpotSlide(b, i);
-  const img = b.image_path, link = b.link_post || b.link_url;
+  const img = b.image_path || b.image_data, link = b.link_post || b.link_url;
   const text = b.title || b.sub || b.tag;
   return `<div class="mb-slide${i === 0 ? ' on' : ''}${img ? ' img' : ''}" style="${img ? '' : `background:${RC_BTHEME[b.theme] || RC_BTHEME.navy}`}">
-    ${img ? `<img alt="${esc(b.title || 'Баннер')}" data-rc-src="${esc(img)}">` : ''}
+    ${b.image_data ? `<img alt="${esc(b.title || 'Баннер')}" src="${esc(b.image_data)}">` : img ? `<img alt="${esc(b.title || 'Баннер')}" data-rc-src="${esc(img)}">` : ''}
     ${img && !text ? '' : `<div class="mb-in">${b.tag ? `<span class="mb-tag">${esc(b.tag)}</span>` : ''}${!img && b.emoji ? `<div class="mb-art">${esc(b.emoji)}</div>` : '<div style="flex:1"></div>'}
       ${b.title ? `<div class="mb-t">${esc(b.title).replace(/\n/g, '<br>')}</div>` : ''}${b.sub ? `<div class="mb-s">${esc(b.sub).replace(/\n/g, '<br>')}</div>` : ''}
       ${link ? `<span class="mb-btn">Дэлгэрэнгүй →</span>` : ''}</div>`}
@@ -1623,7 +1665,7 @@ setInterval(rcBannerTick, 6000);
 function rcBannerList(){
   const list = [...(RC.banners || [])].sort((a, b) => a.slot - b.slot || a.sort - b.sort || a.id - b.id), live = new Set(rcBannersLive().map(b => b.id));
   return `<p class="note">Баруун талд 2 босоо баннер байрлана. Нэг байранд хэд хэдэн баннер нэмбэл 6 секунд тутам ээлжилж солигдоно. Зураг 3:4 (жишээ нь 900×1200) харьцаатай байвал хамгийн гоё.</p>
-    <div class="mb-list">${list.length ? list.map(b => `<div class="mb-row"><div class="mb-thumb" style="${b.image_path ? '' : `background:${RC_BTHEME[b.theme] || RC_BTHEME.navy}`}">${b.image_path ? `<img alt="" data-rc-src="${esc(b.image_path)}">` : esc(b.emoji || '')}</div>
+    <div class="mb-list">${list.length ? list.map(b => `<div class="mb-row"><div class="mb-thumb" style="${b.image_path || b.image_data ? '' : `background:${RC_BTHEME[b.theme] || RC_BTHEME.navy}`}">${b.image_data ? `<img alt="" src="${esc(b.image_data)}">` : b.image_path ? `<img alt="" data-rc-src="${esc(b.image_path)}">` : esc(b.emoji || '')}</div>
       <div class="mb-rowt"><b>${esc(b.title || b.tag || '(гарчиггүй)')}</b><small>${b.slot}-р байр · ${live.has(b.id) ? '<span style="color:#0f7b5f">● Харагдаж байна</span>' : '<span style="color:#8a8d91">○ Харагдахгүй</span>'}${b.ends ? ` · ${b.ends} хүртэл` : ''}</small></div>
       <button type="button" class="btn btn-sm" data-act="rc-banner-edit" data-id="${b.id}">Засах</button><button type="button" class="btn btn-sm btn-danger" data-act="rc-banner-del" data-id="${b.id}">Устгах</button></div>`).join('') : '<p class="empty">Баннер алга.</p>'}</div>
     <button type="button" class="btn btn-primary" data-act="rc-banner-edit" data-id="">+ Шинэ баннер</button>`;
@@ -1636,7 +1678,7 @@ function rcBannerForm(b){
       <label class="field"><span class="lbl-s">Дараалал</span><input class="inp" type="number" name="sort" value="${b.sort || 0}" min="0" max="99"></label></div>
     <label class="field"><span class="lbl-s">Төрөл</span><select class="inp" name="kind"><option value="std"${b.kind !== 'spot' ? ' selected' : ''}>Энгийн баннер (зураг эсвэл өнгө)</option><option value="spot"${b.kind === 'spot' ? ' selected' : ''}>🎄 Өнөөдрийн онцлох хүн (бөмбөлөг тоглоом дотор зураг)</option></select></label>
     <label class="field"><span class="lbl-s">Зураг (онцлох хүний хувьд — нүүр зураг; энгийн баннерт — бүтэн зураг)</span><input class="inp" type="file" name="img" accept="image/*"></label>
-    ${b.image_path ? `<label class="check"><input type="checkbox" name="rmimg"> Одоогийн зургийг хасах</label>` : ''}
+    ${b.image_path || b.image_data ? `<label class="check"><input type="checkbox" name="rmimg"> Одоогийн зургийг хасах</label>` : ''}
     <div class="mb-row2"><label class="field"><span class="lbl-s">Өнгө (зураггүй үед)</span><select class="inp" name="theme">${Object.entries(RC_BTHEME_N).map(([k, n]) => `<option value="${k}"${b.theme === k ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
       <label class="field"><span class="lbl-s">Дүрс (emoji)</span><input class="inp" name="emoji" maxlength="8" value="${esc(b.emoji || '')}" placeholder="🎆 ⚠️ 🏆"></label></div>
     <label class="field"><span class="lbl-s">Шошго</span><input class="inp" name="tag" maxlength="30" value="${esc(b.tag || '')}" placeholder="ЗАРЛАЛ, ХАБ АНХААРУУЛГА…"></label>
@@ -1657,7 +1699,7 @@ async function rcBannerSave(f){
     starts:f.starts.value || null, ends:f.ends.value || null, active:f.active.checked };
   const file = f.img.files[0];
   if(row.kind === 'spot' && !row.tag) row.tag = 'Өнөөдрийн онцлох хүн';
-  if(!file && !(old?.image_path && !f.rmimg?.checked) && !row.title && !row.tag) return toast('Зураг эсвэл гарчиг оруулна уу', 'bad');
+  if(!file && !((old?.image_path || old?.image_data) && !f.rmimg?.checked) && !row.title && !row.tag) return toast('Зураг эсвэл гарчиг оруулна уу', 'bad');
   const btn = $('#bn-save'); btn.disabled = true; btn.textContent = 'Хадгалж байна…';
   try{
     let path = old?.image_path || null;
@@ -1669,6 +1711,7 @@ async function rcBannerSave(f){
       else { const up = await sb.storage.from(RC_BUCKET).upload(path, pr.blob, { contentType:pr.type, upsert:false }); if(up.error) throw up.error; }
     }
     row.image_path = path;
+    if(file || f.rmimg?.checked) row.image_data = null;
     if(DEMO){ if(old) Object.assign(old, row); else RC.banners.push({ ...row, id:++RC.demoId }); }
     else {
       const r = old ? await sb.from('rc_banners').update(row).eq('id', id).select().single() : await sb.from('rc_banners').insert(row).select().single();
@@ -1686,6 +1729,7 @@ function rcFeedRight(){
   const active = Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([e, n]) => ({ m:RC.members.find(x => rcLc(x.email) === e), e, n })).filter(x => x.m);
   const row = m => `<button type="button" class="fb-ct${rcLc(m.email) === RC.fAuthor ? ' on' : ''}" data-act="rc-fauthor" data-e="${esc(rcLc(m.email))}" data-q="${esc(((m.full_name || '') + ' ' + (m.dept || '') + ' ' + (m.position || '')).toLowerCase())}">${avatar(rcProf(m), 'sm')}<span><b>${esc(m.full_name || m.email)}</b><small>${esc(m.position || [m.dept, m.roster && 'Roster ' + m.roster].filter(Boolean).join(' · '))}</small></span></button>`;
   return `<aside class="fb-right" aria-label="Хамт олон">
+    ${rcCountdown()}
     ${rcBannerSlots()}
     ${active.length ? `<div class="fb-side-h">🔥 Идэвхтэй нийтлэгчид</div>${active.map(x => `<button type="button" class="fb-ct" data-act="rc-fauthor" data-e="${esc(x.e)}">${avatar(rcProf(x.m), 'sm')}<span><b>${esc(x.m.full_name)}</b><small>${x.n} мэдээ</small></span></button>`).join('')}<hr class="fb-hr">` : ''}
     <div class="fb-side-h">Хамт олон <span>${ms.length}</span></div>
@@ -1758,7 +1802,7 @@ function rcAfter(){
   if(RC.view === 'home') requestAnimationFrame(rcMapDraw);
   if(RC.deepHo && RC.loadedAt){ const id = RC.deepHo; RC.deepHo = null; if(RC.hs.some(h => h.id === id)) setTimeout(() => ACT['rc-open']({ dataset:{ id:String(id) } }), 0); else toast('Энэ handover олдсонгүй эсвэл танд харагдахгүй байна', 'bad'); }
   if(RC.view === 'board' && RC.hasBoard){
-    rcFillUrls('.main');
+    rcFillUrls('.main'); rcCountdownTick();
     if(RC.cFocus){ const t = document.querySelector(`[data-rccmt="${RC.cFocus}"]`); if(t){ t.focus(); t.setSelectionRange(t.value.length, t.value.length); } }
     if(RC._seenView == null){ RC._seenView = rcSeenAt(); try{ localStorage.setItem(rcSeenKey(), new Date().toISOString()); } catch{} }
   } else RC._seenView = null;

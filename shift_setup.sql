@@ -1272,3 +1272,5 @@ do $$ begin
 end $$;
 -- Баннерын төрөл: std — энгийн, spot — «Өнөөдрийн онцлох хүн» (бөмбөлөг тоглоом дотор зураг)
 alter table public.rc_banners add column if not exists kind text not null default 'std';
+-- Баннерын зургийг шууд (data URL) хадгалах боломж — SQL-ээр бэлэн баннер оруулахад
+alter table public.rc_banners add column if not exists image_data text check (image_data is null or (image_data like 'data:image/%' and length(image_data) < 400000));
