@@ -1571,7 +1571,7 @@ function rcSpotSlide(b, i){
     ${RC_BRANCH}
     <div class="sp-hang"><div class="sp-swing">${RC_BOW}<i class="sp-str"></i>
       <div class="sp-glow"></div>
-      <div class="sp-orn"><div class="sp-face sp-front"><span class="sp-cap"></span>${b.image_path ? `<img alt="${esc(b.title || 'Онцлох хүн')}" data-rc-src="${esc(b.image_path)}">` : '<span class="sp-ph">⭐</span>'}<i class="sp-gloss"></i></div>
+      <div class="sp-orn"><div class="sp-face sp-front"><span class="sp-cap"></span>${b.image_data ? `<img alt="${esc(b.title || 'Онцлох хүн')}" src="${esc(b.image_data)}">` : b.image_path ? `<img alt="${esc(b.title || 'Онцлох хүн')}" data-rc-src="${esc(b.image_path)}">` : '<span class="sp-ph">⭐</span>'}<i class="sp-gloss"></i></div>
         <div class="sp-face sp-back"><span class="sp-cap"></span><b>◆</b><small>premium</small></div></div></div></div>
     <div class="sp-txt"><div class="sp-tag">✦ ${esc(b.tag || 'Өнөөдрийн онцлох хүн')} ✦</div>${b.title ? `<div class="sp-name">${esc(b.title)}</div>` : ''}${b.sub ? `<div class="sp-sub">${esc(b.sub)}</div>` : ''}</div>
     ${link ? `<button type="button" class="mb-hit" data-act="rc-banner-go" data-id="${b.id}" aria-label="${esc(b.title || 'Онцлох хүн')} — дэлгэрэнгүй"></button>` : ''}
@@ -1579,10 +1579,10 @@ function rcSpotSlide(b, i){
 }
 function rcBannerSlide(b, i){
   if(b.kind === 'spot') return rcSpotSlide(b, i);
-  const img = b.image_path, link = b.link_post || b.link_url;
+  const img = b.image_path || b.image_data, link = b.link_post || b.link_url;
   const text = b.title || b.sub || b.tag;
   return `<div class="mb-slide${i === 0 ? ' on' : ''}${img ? ' img' : ''}" style="${img ? '' : `background:${RC_BTHEME[b.theme] || RC_BTHEME.navy}`}">
-    ${img ? `<img alt="${esc(b.title || 'Баннер')}" data-rc-src="${esc(img)}">` : ''}
+    ${b.image_data ? `<img alt="${esc(b.title || 'Баннер')}" src="${esc(b.image_data)}">` : img ? `<img alt="${esc(b.title || 'Баннер')}" data-rc-src="${esc(img)}">` : ''}
     ${img && !text ? '' : `<div class="mb-in">${b.tag ? `<span class="mb-tag">${esc(b.tag)}</span>` : ''}${!img && b.emoji ? `<div class="mb-art">${esc(b.emoji)}</div>` : '<div style="flex:1"></div>'}
       ${b.title ? `<div class="mb-t">${esc(b.title).replace(/\n/g, '<br>')}</div>` : ''}${b.sub ? `<div class="mb-s">${esc(b.sub).replace(/\n/g, '<br>')}</div>` : ''}
       ${link ? `<span class="mb-btn">Дэлгэрэнгүй →</span>` : ''}</div>`}
@@ -1623,7 +1623,7 @@ setInterval(rcBannerTick, 6000);
 function rcBannerList(){
   const list = [...(RC.banners || [])].sort((a, b) => a.slot - b.slot || a.sort - b.sort || a.id - b.id), live = new Set(rcBannersLive().map(b => b.id));
   return `<p class="note">Баруун талд 2 босоо баннер байрлана. Нэг байранд хэд хэдэн баннер нэмбэл 6 секунд тутам ээлжилж солигдоно. Зураг 3:4 (жишээ нь 900×1200) харьцаатай байвал хамгийн гоё.</p>
-    <div class="mb-list">${list.length ? list.map(b => `<div class="mb-row"><div class="mb-thumb" style="${b.image_path ? '' : `background:${RC_BTHEME[b.theme] || RC_BTHEME.navy}`}">${b.image_path ? `<img alt="" data-rc-src="${esc(b.image_path)}">` : esc(b.emoji || '')}</div>
+    <div class="mb-list">${list.length ? list.map(b => `<div class="mb-row"><div class="mb-thumb" style="${b.image_path || b.image_data ? '' : `background:${RC_BTHEME[b.theme] || RC_BTHEME.navy}`}">${b.image_data ? `<img alt="" src="${esc(b.image_data)}">` : b.image_path ? `<img alt="" data-rc-src="${esc(b.image_path)}">` : esc(b.emoji || '')}</div>
       <div class="mb-rowt"><b>${esc(b.title || b.tag || '(гарчиггүй)')}</b><small>${b.slot}-р байр · ${live.has(b.id) ? '<span style="color:#0f7b5f">● Харагдаж байна</span>' : '<span style="color:#8a8d91">○ Харагдахгүй</span>'}${b.ends ? ` · ${b.ends} хүртэл` : ''}</small></div>
       <button type="button" class="btn btn-sm" data-act="rc-banner-edit" data-id="${b.id}">Засах</button><button type="button" class="btn btn-sm btn-danger" data-act="rc-banner-del" data-id="${b.id}">Устгах</button></div>`).join('') : '<p class="empty">Баннер алга.</p>'}</div>
     <button type="button" class="btn btn-primary" data-act="rc-banner-edit" data-id="">+ Шинэ баннер</button>`;
@@ -1636,7 +1636,7 @@ function rcBannerForm(b){
       <label class="field"><span class="lbl-s">Дараалал</span><input class="inp" type="number" name="sort" value="${b.sort || 0}" min="0" max="99"></label></div>
     <label class="field"><span class="lbl-s">Төрөл</span><select class="inp" name="kind"><option value="std"${b.kind !== 'spot' ? ' selected' : ''}>Энгийн баннер (зураг эсвэл өнгө)</option><option value="spot"${b.kind === 'spot' ? ' selected' : ''}>🎄 Өнөөдрийн онцлох хүн (бөмбөлөг тоглоом дотор зураг)</option></select></label>
     <label class="field"><span class="lbl-s">Зураг (онцлох хүний хувьд — нүүр зураг; энгийн баннерт — бүтэн зураг)</span><input class="inp" type="file" name="img" accept="image/*"></label>
-    ${b.image_path ? `<label class="check"><input type="checkbox" name="rmimg"> Одоогийн зургийг хасах</label>` : ''}
+    ${b.image_path || b.image_data ? `<label class="check"><input type="checkbox" name="rmimg"> Одоогийн зургийг хасах</label>` : ''}
     <div class="mb-row2"><label class="field"><span class="lbl-s">Өнгө (зураггүй үед)</span><select class="inp" name="theme">${Object.entries(RC_BTHEME_N).map(([k, n]) => `<option value="${k}"${b.theme === k ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
       <label class="field"><span class="lbl-s">Дүрс (emoji)</span><input class="inp" name="emoji" maxlength="8" value="${esc(b.emoji || '')}" placeholder="🎆 ⚠️ 🏆"></label></div>
     <label class="field"><span class="lbl-s">Шошго</span><input class="inp" name="tag" maxlength="30" value="${esc(b.tag || '')}" placeholder="ЗАРЛАЛ, ХАБ АНХААРУУЛГА…"></label>
@@ -1657,7 +1657,7 @@ async function rcBannerSave(f){
     starts:f.starts.value || null, ends:f.ends.value || null, active:f.active.checked };
   const file = f.img.files[0];
   if(row.kind === 'spot' && !row.tag) row.tag = 'Өнөөдрийн онцлох хүн';
-  if(!file && !(old?.image_path && !f.rmimg?.checked) && !row.title && !row.tag) return toast('Зураг эсвэл гарчиг оруулна уу', 'bad');
+  if(!file && !((old?.image_path || old?.image_data) && !f.rmimg?.checked) && !row.title && !row.tag) return toast('Зураг эсвэл гарчиг оруулна уу', 'bad');
   const btn = $('#bn-save'); btn.disabled = true; btn.textContent = 'Хадгалж байна…';
   try{
     let path = old?.image_path || null;
@@ -1669,6 +1669,7 @@ async function rcBannerSave(f){
       else { const up = await sb.storage.from(RC_BUCKET).upload(path, pr.blob, { contentType:pr.type, upsert:false }); if(up.error) throw up.error; }
     }
     row.image_path = path;
+    if(file || f.rmimg?.checked) row.image_data = null;
     if(DEMO){ if(old) Object.assign(old, row); else RC.banners.push({ ...row, id:++RC.demoId }); }
     else {
       const r = old ? await sb.from('rc_banners').update(row).eq('id', id).select().single() : await sb.from('rc_banners').insert(row).select().single();
