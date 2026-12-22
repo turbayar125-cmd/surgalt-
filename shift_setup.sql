@@ -1274,3 +1274,64 @@ end $$;
 alter table public.rc_banners add column if not exists kind text not null default 'std';
 -- Баннерын зургийг шууд (data URL) хадгалах боломж — SQL-ээр бэлэн баннер оруулахад
 alter table public.rc_banners add column if not exists image_data text check (image_data is null or (image_data like 'data:image/%' and length(image_data) < 400000));
+
+-- =====================================================================
+--  NEWSFEED МЭДЭГДЭЛ: шинэ мэдээ → харах эрхтэй бүх хүнд, сэтгэгдэл → мэдээний эзэнд утас руу push
+-- =====================================================================
+alter table public.rc_posts         add column if not exists pushed_at timestamptz;
+alter table public.rc_post_comments add column if not exists pushed_at timestamptz;
+
+create or replace function public.rc_push_post(pid bigint) returns text
+language plpgsql security definer set search_path = public, extensions as $$
+declare p public.rc_posts; fn text; sec text; rcpts text[]; d text;
+begin
+  select * into p from public.rc_posts where id = pid;
+  if p.id is null or p.author_id is distinct from auth.uid() then return 'skip: not author'; end if;
+  if p.pushed_at is not null then return 'skip: already'; end if;
+  begin
+    select decrypted_secret into fn  from vault.decrypted_secrets where name = 'push_fn_url' limit 1;
+    select decrypted_secret into sec from vault.decrypted_secrets where name = 'push_secret' limit 1;
+  exception when others then fn := null; end;
+  update public.rc_posts set pushed_at = now() where id = p.id;
+  if fn is null or sec is null then return 'skip: push not configured'; end if;
+  d := lower(trim(coalesce(nullif(p.aud_dept, ''), p.author_dept, '')));
+  select array_agg(distinct lower(m.email)) into rcpts from public.rc_members m
+   where m.active and lower(m.email) <> lower(coalesce(p.author_email, ''))
+     and (p.aud_kind = 'all'
+       or (p.aud_kind = 'dept'   and lower(trim(coalesce(m.dept, ''))) = lower(trim(coalesce(p.aud_value, ''))))
+       or (p.aud_kind = 'roster' and lower(trim(coalesce(m.dept, ''))) = d and lower(trim(coalesce(m.roster, ''))) = lower(trim(coalesce(p.aud_value, '')))));
+  if rcpts is null then return 'skip: no recipients'; end if;
+  perform net.http_post(url := fn,
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-push-secret', sec),
+    body := jsonb_build_object('to', to_jsonb(rcpts), 'tag', 'post-' || p.id, 'url', 'https://otpclicenses.mn/?post=' || p.id,
+      'title', '📰 ' || coalesce(p.author_name, '') || ' шинэ мэдээ нийтэллээ',
+      'body', left(coalesce(nullif(p.title, ''), p.body, ''), 140)));
+  return 'pushed ' || array_length(rcpts, 1);
+end $$;
+revoke all on function public.rc_push_post(bigint) from public, anon;
+grant execute on function public.rc_push_post(bigint) to authenticated;
+
+create or replace function public.rc_push_comment(cid bigint) returns text
+language plpgsql security definer set search_path = public, extensions as $$
+declare c public.rc_post_comments; p public.rc_posts; fn text; sec text;
+begin
+  select * into c from public.rc_post_comments where id = cid;
+  if c.id is null or c.author_id is distinct from auth.uid() then return 'skip: not author'; end if;
+  if c.pushed_at is not null then return 'skip: already'; end if;
+  select * into p from public.rc_posts where id = c.post_id;
+  update public.rc_post_comments set pushed_at = now() where id = c.id;
+  if p.id is null or lower(coalesce(p.author_email, '')) = lower(coalesce(c.author_email, '')) then return 'skip: own post'; end if;
+  begin
+    select decrypted_secret into fn  from vault.decrypted_secrets where name = 'push_fn_url' limit 1;
+    select decrypted_secret into sec from vault.decrypted_secrets where name = 'push_secret' limit 1;
+  exception when others then fn := null; end;
+  if fn is null or sec is null then return 'skip: push not configured'; end if;
+  perform net.http_post(url := fn,
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-push-secret', sec),
+    body := jsonb_build_object('to', to_jsonb(array[lower(p.author_email)]), 'tag', 'cmt-' || p.id, 'url', 'https://otpclicenses.mn/?post=' || p.id,
+      'title', '💬 ' || coalesce(c.author_name, '') || ' таны мэдээнд сэтгэгдэл бичлээ',
+      'body', left(c.body, 140)));
+  return 'pushed';
+end $$;
+revoke all on function public.rc_push_comment(bigint) from public, anon;
+grant execute on function public.rc_push_comment(bigint) to authenticated;
