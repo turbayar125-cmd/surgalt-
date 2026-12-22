@@ -807,9 +807,48 @@ async function rcMaybeRefresh(){
   if(v.v !== RC.ver.v){ RC.ver = v; await rcRefresh(true); }
   else if(v.b !== RC.ver.b){ RC.ver = v; await rcRefreshBoard(); }
 }
+// Newsfeed: шинэ мэдээ, миний мэдээнд бичсэн сэтгэгдлийг 30 сек тутам шалгаж мэдэгдэнэ (жижиг асуулга)
+async function rcWatchFeed(){
+  if(RC.noFeedWatch) return;
+  try{
+    if(RC.seenPost == null){
+      const [a, c] = await Promise.all([sb.from('rc_posts').select('id').order('id', { ascending:false }).limit(1), sb.from('rc_post_comments').select('id').order('id', { ascending:false }).limit(1)]);
+      if(a.error){ RC.noFeedWatch = true; return; }
+      RC.seenPost = a.data?.[0]?.id || 0; RC.seenCmt = c.error ? null : (c.data?.[0]?.id || 0); return;
+    }
+    const me = rcEmail();
+    const a = await sb.from('rc_posts').select('id,author_name,author_email,title').gt('id', RC.seenPost).order('id').limit(20);
+    if(!a.error && a.data.length){
+      RC.seenPost = a.data[a.data.length - 1].id;
+      const fresh = a.data.filter(p => rcLc(p.author_email) !== me);
+      if(fresh.length){ const p = fresh[fresh.length - 1];
+        rcFeedNotify(fresh.length > 1 ? `📰 ${fresh.length} шинэ мэдээ нийтлэгдлээ` : `📰 ${p.author_name} шинэ мэдээ нийтэллээ`, p.title, 'rc-post-' + p.id, p.id); }
+    }
+    if(RC.seenCmt != null){
+      const c = await sb.from('rc_post_comments').select('id,post_id,author_name,author_email,body').gt('id', RC.seenCmt).order('id').limit(30);
+      if(!c.error && c.data.length){
+        RC.seenCmt = c.data[c.data.length - 1].id;
+        const mine = new Set(RC.posts.filter(p => rcLc(p.author_email) === me).map(p => p.id));
+        const hit = c.data.filter(x => mine.has(x.post_id) && rcLc(x.author_email) !== me);
+        if(hit.length){ const x = hit[hit.length - 1]; rcFeedNotify(`💬 ${x.author_name} таны мэдээнд сэтгэгдэл бичлээ`, x.body, 'rc-cmt-' + x.post_id, x.post_id); }
+      }
+    }
+  } catch(e){ console.warn('feed watch', e); }
+}
+function rcFeedNotify(title, body, tag, pid){
+  rcChime(); toast(`${title}${body ? ' — ' + String(body).slice(0, 80) : ''}`);
+  if(S.module === 'shift' && RC.view === 'board' && RC.loadedAt) rcRefreshBoard();
+  try{
+    if('Notification' in window && Notification.permission === 'granted' && document.visibilityState !== 'visible'){
+      const n = new Notification(title, { body:String(body || '').slice(0, 140), tag, icon:'logo-mark.png', renotify:true });
+      n.onclick = () => { window.focus(); n.close(); S.module = 'shift'; RC.view = 'board'; RC.fAuthor = null; RC.bArch = false; RC.deepPost = pid; if(RC.loadedAt) rcRefreshBoard().then(render); else render(); };
+    }
+  } catch(e){ console.warn('notify', e); }
+}
 async function rcWatchTick(){
   if(DEMO || !sb || !RC.me || RC.watchBusy) return; RC.watchBusy = true;
   try{
+    await rcWatchFeed();
     if(RC.seenId == null){ const r = await sb.from('rc_handovers').select('id').order('id', { ascending:false }).limit(1); if(!r.error) RC.seenId = r.data?.[0]?.id || 0; return; }
     const r = await sb.from('rc_handovers').select('id,from_name,from_email,subject,to_kind,to_value,to_dept,sender_id,created_at').gt('id', RC.seenId).order('id').limit(30);
     if(r.error || !r.data.length){ if(!r.error) await rcMaybeRefresh(); return; }
@@ -1761,9 +1800,10 @@ async function rcPostSave(f){
   let p, failed = [];
   try{
     if(DEMO){ const me = RC.me || {}; p = { ...row, id:++RC.demoId, created_at:new Date().toISOString(), archived:false, author_email:rcEmail(), author_name:me.full_name, author_dept:me.dept, author_roster:me.roster }; }
-    else { const { data, error } = await sb.from('rc_posts').insert(row).select().single(); if(error) throw error; p = data; }
+    else { const { data, error } = await sb.from('rc_posts').insert(row).select().single(); if(error) throw error; p = data; if(RC.seenPost != null && p.id > RC.seenPost) RC.seenPost = p.id; }
     RC.posts.unshift(p);
     failed = await rcUploadAll('p' + p.id, 'rc_post_files', 'post_id', p.id, RC.pfiles, btn);
+    if(!DEMO) sb.rpc('rc_push_post', { pid:p.id }).then(r => r.error && console.warn('push', r.error.message), e => console.warn('push', e));
   } catch(e){ console.error(e); btn.disabled = false; btn.textContent = 'Нийтлэх'; return toast(errMsg(e), 'bad'); }
   RC.files = []; closeModal(); RC.view = 'board'; RC.bArch = false; render(); window.scrollTo(0, 0); toast('Мэдээ нийтлэгдлээ');
   rcFailed(failed, 'Мэдээ');
@@ -1774,7 +1814,9 @@ async function rcCmtSave(f){
   try{
     let c;
     if(DEMO) c = { id:++RC.demoId, post_id:id, body:t, author_email:rcEmail(), author_name:RC.me.full_name, created_at:new Date().toISOString() };
-    else { const { data, error } = await sb.from('rc_post_comments').insert({ post_id:id, body:t }).select().single(); if(error) throw error; c = data; }
+    else { const { data, error } = await sb.from('rc_post_comments').insert({ post_id:id, body:t }).select().single(); if(error) throw error; c = data;
+      if(RC.seenCmt != null && c.id > RC.seenCmt) RC.seenCmt = c.id;
+      sb.rpc('rc_push_comment', { cid:c.id }).then(r => r.error && console.warn('push', r.error.message), e => console.warn('push', e)); }
     RC.cmts.push(c); delete RC.cdraft[id]; RC.cOpen[id] = true; rcSocRerender(id);
     document.querySelector(`[data-rccmt="${id}"]`)?.focus();
   } catch(e){ console.error(e); btn.disabled = false; toast(errMsg(e), 'bad'); }
@@ -1792,6 +1834,9 @@ function rcLightbox(pid, i){
 // Дэлгэц зурагдсаны дараа: хавсралтын холбоос, мэдээ уншсан тэмдэг
 // Имэйлийн холбоос: ?ho=<id> → ээлж солилтын хэсгийг нээж, тухайн handover-ийг харуулна
 function rcDeepLink(){
+  try{ const q0 = new URLSearchParams(location.search), pid = Number(q0.get('post'));
+    if(pid){ q0.delete('post'); history.replaceState(history.state, '', location.pathname + (q0.toString() ? '?' + q0 : '') + location.hash);
+      if(RC.me || S.admin){ S.module = 'shift'; try{ sessionStorage.setItem('pc_module', 'shift'); } catch{} RC.view = 'board'; RC.deepPost = pid; } } } catch{}
   try{ const q = new URLSearchParams(location.search), id = Number(q.get('ho'));
     if(!id) return; q.delete('ho'); history.replaceState(history.state, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
     if(!RC.me && !S.admin) return; S.module = 'shift'; try{ sessionStorage.setItem('pc_module', 'shift'); } catch{} RC.deepHo = id; } catch{}
@@ -1804,6 +1849,7 @@ function rcAfter(){
   if(RC.deepHo && RC.loadedAt){ const id = RC.deepHo; RC.deepHo = null; if(RC.hs.some(h => h.id === id)) setTimeout(() => ACT['rc-open']({ dataset:{ id:String(id) } }), 0); else toast('Энэ handover олдсонгүй эсвэл танд харагдахгүй байна', 'bad'); }
   if(RC.view === 'board' && RC.hasBoard){
     rcFillUrls('.main'); rcCountdownTick();
+    if(RC.deepPost && RC.loadedAt){ const id = RC.deepPost; RC.deepPost = null; setTimeout(() => ACT['rc-goto-post']({ dataset:{ id:String(id) } }), 50); }
     if(RC.cFocus){ const t = document.querySelector(`[data-rccmt="${RC.cFocus}"]`); if(t){ t.focus(); t.setSelectionRange(t.value.length, t.value.length); } }
     if(RC._seenView == null){ RC._seenView = rcSeenAt(); try{ localStorage.setItem(rcSeenKey(), new Date().toISOString()); } catch{} }
   } else RC._seenView = null;
