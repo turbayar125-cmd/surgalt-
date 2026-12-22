@@ -1335,3 +1335,140 @@ begin
 end $$;
 revoke all on function public.rc_push_comment(bigint) from public, anon;
 grant execute on function public.rc_push_comment(bigint) to authenticated;
+
+-- =====================================================================
+--  NEWSFEED v3: бүх ажилтны зураг (rc_people), сэтгэгдлийн reaction, @дурдах
+-- =====================================================================
+create or replace function public.rc_people() returns table(email text, full_name text, photo_url text, "position" text)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not (public.is_admin() or public.rc_is_member()) then return; end if;
+  return query select lower(e.email)::text, e.full_name::text, e.photo_url::text, e.position::text
+    from public.employees e where coalesce(e.active, true) and (e.photo_url is not null or e.email is not null);
+end $$;
+revoke all on function public.rc_people() from public, anon;
+grant execute on function public.rc_people() to authenticated;
+
+create table if not exists public.rc_cmt_reacts (
+  comment_id bigint not null references public.rc_post_comments(id) on delete cascade,
+  email      text not null,
+  name       text,
+  kind       text not null check (kind in ('like','love','haha','wow','sad','angry')),
+  created_at timestamptz not null default now(),
+  primary key (comment_id, email)
+);
+create or replace function public.rc_creact_fill() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  new.email := public.rc_email();
+  new.name := coalesce((select full_name from public.rc_members where email = new.email), new.email);
+  new.created_at := now();
+  return new;
+end $$;
+drop trigger if exists rc_creact_fill on public.rc_cmt_reacts;
+create trigger rc_creact_fill before insert or update on public.rc_cmt_reacts for each row execute function public.rc_creact_fill();
+create or replace function public.rc_can_see_cmt(cid bigint) returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce((select public.rc_can_see_post(c.post_id) from public.rc_post_comments c where c.id = cid), false);
+$$;
+alter table public.rc_cmt_reacts enable row level security;
+drop policy if exists "rc_cr_read"   on public.rc_cmt_reacts;
+drop policy if exists "rc_cr_insert" on public.rc_cmt_reacts;
+drop policy if exists "rc_cr_update" on public.rc_cmt_reacts;
+drop policy if exists "rc_cr_delete" on public.rc_cmt_reacts;
+create policy "rc_cr_read"   on public.rc_cmt_reacts for select to authenticated using (public.rc_can_see_cmt(comment_id));
+create policy "rc_cr_insert" on public.rc_cmt_reacts for insert to authenticated with check (public.rc_is_member() and email = public.rc_email() and public.rc_can_see_cmt(comment_id));
+create policy "rc_cr_update" on public.rc_cmt_reacts for update to authenticated using (email = public.rc_email()) with check (email = public.rc_email());
+create policy "rc_cr_delete" on public.rc_cmt_reacts for delete to authenticated using (email = public.rc_email());
+grant select, insert, update, delete on public.rc_cmt_reacts to authenticated;
+do $$ begin
+  drop trigger if exists rc_ver_bump on public.rc_cmt_reacts;
+  create trigger rc_ver_bump after insert or update or delete on public.rc_cmt_reacts for each statement execute function public.rc_ver_bump('b');
+end $$;
+
+alter table public.rc_posts         add column if not exists mentions text[];
+alter table public.rc_post_comments add column if not exists mentions text[];
+
+-- Дурдсан хүмүүсийн жагсаалтыг цэвэрлэнэ: зөвхөн идэвхтэй гишүүд, өөрийгөө биш, 20-оос ихгүй
+create or replace function public.rc_clean_mentions(m text[], self text) returns text[]
+language sql stable security definer set search_path = public as $$
+  select coalesce(array_agg(distinct lower(x.email)), '{}') from (
+    select mm.email from public.rc_members mm where mm.active and lower(mm.email) = any (select lower(unnest(coalesce(m, '{}'))))
+      and lower(mm.email) <> lower(coalesce(self, '')) limit 20) x;
+$$;
+create or replace function public.rc_ment_fill() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  new.mentions := public.rc_clean_mentions(new.mentions, public.rc_email());
+  return new;
+end $$;
+drop trigger if exists rc_ment_fill on public.rc_posts;
+create trigger rc_ment_fill before insert or update of mentions on public.rc_posts for each row execute function public.rc_ment_fill();
+drop trigger if exists rc_ment_fill on public.rc_post_comments;
+create trigger rc_ment_fill before insert on public.rc_post_comments for each row execute function public.rc_ment_fill();
+
+-- push: дурдагдсан хүмүүст тусад нь «таныг дурдлаа»
+create or replace function public.rc_push_post(pid bigint) returns text
+language plpgsql security definer set search_path = public, extensions as $$
+declare p public.rc_posts; fn text; sec text; rcpts text[]; d text; ment text[];
+begin
+  select * into p from public.rc_posts where id = pid;
+  if p.id is null or p.author_id is distinct from auth.uid() then return 'skip: not author'; end if;
+  if p.pushed_at is not null then return 'skip: already'; end if;
+  begin
+    select decrypted_secret into fn  from vault.decrypted_secrets where name = 'push_fn_url' limit 1;
+    select decrypted_secret into sec from vault.decrypted_secrets where name = 'push_secret' limit 1;
+  exception when others then fn := null; end;
+  update public.rc_posts set pushed_at = now() where id = p.id;
+  if fn is null or sec is null then return 'skip: push not configured'; end if;
+  ment := coalesce(p.mentions, '{}');
+  d := lower(trim(coalesce(nullif(p.aud_dept, ''), p.author_dept, '')));
+  select array_agg(distinct lower(m.email)) into rcpts from public.rc_members m
+   where m.active and lower(m.email) <> lower(coalesce(p.author_email, '')) and not (lower(m.email) = any (ment))
+     and (p.aud_kind = 'all'
+       or (p.aud_kind = 'dept'   and lower(trim(coalesce(m.dept, ''))) = lower(trim(coalesce(p.aud_value, ''))))
+       or (p.aud_kind = 'roster' and lower(trim(coalesce(m.dept, ''))) = d and lower(trim(coalesce(m.roster, ''))) = lower(trim(coalesce(p.aud_value, '')))));
+  if array_length(ment, 1) > 0 then
+    perform net.http_post(url := fn, headers := jsonb_build_object('Content-Type', 'application/json', 'x-push-secret', sec),
+      body := jsonb_build_object('to', to_jsonb(ment), 'tag', 'post-' || p.id, 'url', 'https://otpclicenses.mn/?post=' || p.id,
+        'title', '🔔 ' || coalesce(p.author_name, '') || ' таныг мэдээндээ дурдлаа', 'body', left(coalesce(nullif(p.title, ''), p.body, ''), 140)));
+  end if;
+  if rcpts is not null then
+    perform net.http_post(url := fn, headers := jsonb_build_object('Content-Type', 'application/json', 'x-push-secret', sec),
+      body := jsonb_build_object('to', to_jsonb(rcpts), 'tag', 'post-' || p.id, 'url', 'https://otpclicenses.mn/?post=' || p.id,
+        'title', '📰 ' || coalesce(p.author_name, '') || ' шинэ мэдээ нийтэллээ', 'body', left(coalesce(nullif(p.title, ''), p.body, ''), 140)));
+  end if;
+  return 'pushed ' || coalesce(array_length(rcpts, 1), 0) || ' + ' || coalesce(array_length(ment, 1), 0);
+end $$;
+revoke all on function public.rc_push_post(bigint) from public, anon;
+grant execute on function public.rc_push_post(bigint) to authenticated;
+
+create or replace function public.rc_push_comment(cid bigint) returns text
+language plpgsql security definer set search_path = public, extensions as $$
+declare c public.rc_post_comments; p public.rc_posts; fn text; sec text; ment text[];
+begin
+  select * into c from public.rc_post_comments where id = cid;
+  if c.id is null or c.author_id is distinct from auth.uid() then return 'skip: not author'; end if;
+  if c.pushed_at is not null then return 'skip: already'; end if;
+  select * into p from public.rc_posts where id = c.post_id;
+  update public.rc_post_comments set pushed_at = now() where id = c.id;
+  begin
+    select decrypted_secret into fn  from vault.decrypted_secrets where name = 'push_fn_url' limit 1;
+    select decrypted_secret into sec from vault.decrypted_secrets where name = 'push_secret' limit 1;
+  exception when others then fn := null; end;
+  if fn is null or sec is null or p.id is null then return 'skip: push not configured'; end if;
+  ment := coalesce(c.mentions, '{}');
+  if array_length(ment, 1) > 0 then
+    perform net.http_post(url := fn, headers := jsonb_build_object('Content-Type', 'application/json', 'x-push-secret', sec),
+      body := jsonb_build_object('to', to_jsonb(ment), 'tag', 'cmt-' || p.id, 'url', 'https://otpclicenses.mn/?post=' || p.id,
+        'title', '🔔 ' || coalesce(c.author_name, '') || ' таныг сэтгэгдэлдээ дурдлаа', 'body', left(c.body, 140)));
+  end if;
+  if lower(coalesce(p.author_email, '')) <> lower(coalesce(c.author_email, '')) and not (lower(p.author_email) = any (ment)) then
+    perform net.http_post(url := fn, headers := jsonb_build_object('Content-Type', 'application/json', 'x-push-secret', sec),
+      body := jsonb_build_object('to', to_jsonb(array[lower(p.author_email)]), 'tag', 'cmt-' || p.id, 'url', 'https://otpclicenses.mn/?post=' || p.id,
+        'title', '💬 ' || coalesce(c.author_name, '') || ' таны мэдээнд сэтгэгдэл бичлээ', 'body', left(c.body, 140)));
+  end if;
+  return 'pushed';
+end $$;
+revoke all on function public.rc_push_comment(bigint) from public, anon;
+grant execute on function public.rc_push_comment(bigint) to authenticated;
