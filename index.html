@@ -603,7 +603,7 @@ span.ob-empty{cursor:default}
 <div id="confirm-root"></div>
 <div id="toasts" aria-live="polite"></div>
 
-<script src="shift.js?v=2026.12.22r"></script>
+<script src="shift.js?v=2026.12.22s"></script>
 <script>
 /* ============================================================
    ТОХИРГОО — Supabase-ийн мэдээллээ энд оруулна.
@@ -621,7 +621,7 @@ const PW_RECOVERY = /type=recovery/.test(location.hash + location.search);
 const DEMO = !CONFIG.SUPABASE_URL || !CONFIG.SUPABASE_ANON_KEY;
 const sb = (!DEMO && window.supabase) ? window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY) : null;
 
-const APP_VER = '2026.12.22r';
+const APP_VER = '2026.12.22s';
 const TABLES = { news_posts:'news', booking_items:'bitems', training_bookings:'books', departments:'depts', employees:'emps', training_types:'types', trainings:'trs', reminder_log:'logs', org_nodes:'nodes', deleted_trainings:'dels', green_hats:'gh' };
 const S = {
   ready:false, auth:null, user:null, view:'dash',

@@ -205,7 +205,8 @@ RCI.depts = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke=
 .fb-lbc{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);color:#fff;font-size:13px;background:rgba(0,0,0,.5);padding:2px 10px;border-radius:999px}
 @media (max-width:760px){.fb-wrap{margin:0 -6px}.fb-comp,.fb-post{border-radius:10px}.fb-text.big{font-size:20px}}
 /* Шинэ он хүртэл тоолуур */
-.ny-cd{position:relative;overflow:hidden;border-radius:12px;padding:14px 14px 16px;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:radial-gradient(90% 80% at 80% 0%,#2a5a96 0%,#13305a 50%,#0b1a33 100%);box-shadow:0 2px 10px rgba(0,0,0,.18);margin-bottom:12px}
+.fb-right>*{flex-shrink:0}
+.ny-cd{position:relative;overflow:hidden;flex:none;border-radius:12px;padding:14px 14px 16px;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:radial-gradient(90% 80% at 80% 0%,#2a5a96 0%,#13305a 50%,#0b1a33 100%);box-shadow:0 2px 10px rgba(0,0,0,.18);margin-bottom:12px}
 .ny-cd::before{content:"";position:absolute;inset:0;pointer-events:none;background-image:radial-gradient(1.6px 1.6px at 12% 30%,#fff 50%,transparent),radial-gradient(1.2px 1.2px at 40% 12%,#fff 50%,transparent),radial-gradient(1.8px 1.8px at 72% 40%,#fff 50%,transparent),radial-gradient(1.2px 1.2px at 90% 78%,#fff 50%,transparent),radial-gradient(1.6px 1.6px at 25% 85%,#fff 50%,transparent),radial-gradient(1.2px 1.2px at 58% 70%,#fff 50%,transparent);opacity:.7;animation:nyCdSnow 8s linear infinite}
 @keyframes nyCdSnow{from{background-position:0 -80px}to{background-position:0 80px}}
 .ny-cd-h{position:relative;font-size:14px;font-weight:600;opacity:.92;margin-bottom:10px}
