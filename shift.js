@@ -204,6 +204,23 @@ RCI.depts = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke=
 .fb-lbn.prev{left:10px}.fb-lbn.next{right:10px}
 .fb-lbc{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);color:#fff;font-size:13px;background:rgba(0,0,0,.5);padding:2px 10px;border-radius:999px}
 @media (max-width:760px){.fb-wrap{margin:0 -6px}.fb-comp,.fb-post{border-radius:10px}.fb-text.big{font-size:20px}}
+/* Онцлох хүн — урсдаг мөр (Тайлбар) */
+.sp-tick{position:relative;z-index:6;align-self:stretch;margin:-18px 0 22px;overflow:hidden;background:linear-gradient(90deg,#a87412,#f0c24b 20%,#ffe08a 50%,#f0c24b 80%,#a87412);box-shadow:0 3px 10px rgba(0,0,0,.4);transform:rotate(-3deg) scale(1.06)}
+.sp-tick-in{display:flex;width:max-content;animation:spTick 12s linear infinite}
+.sp-tick-in span{padding:6px 10px;font-weight:800;font-size:14px;color:#3b1d05;white-space:nowrap;letter-spacing:.02em}
+.sp-tick-in i{font-style:normal;color:#c8102e;align-self:center}
+@keyframes spTick{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.mb-mini .sp-tick-in span{font-size:10px;padding:3px 6px}
+@media (prefers-reduced-motion:reduce){.sp-tick-in{animation:none}}
+/* Цасанхүү */
+.sp-mas{position:absolute;right:3%;bottom:-2px;width:36%;z-index:5;filter:drop-shadow(0 6px 8px rgba(0,0,0,.45));transform-origin:50% 100%;animation:spPeek 6s ease-in-out infinite}
+@keyframes spPeek{0%,100%{transform:translateY(18%) rotate(6deg)}18%,70%{transform:translateY(0) rotate(-4deg)}80%{transform:translateY(4%) rotate(2deg)}}
+.sp-mas-arm{transform-origin:96px 78px;animation:spWave 1.1s ease-in-out infinite alternate}
+@keyframes spWave{from{transform:rotate(-14deg)}to{transform:rotate(16deg)}}
+.sp-mas-eyes{transform-origin:60px 52px;animation:spBlink 4.2s infinite}
+@keyframes spBlink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+.mb-mini .sp-mas{width:34%}
+@media (prefers-reduced-motion:reduce){.sp-mas,.sp-mas-arm,.sp-mas-eyes{animation:none}}
 /* Сэтгэгдлийн reaction, emoji, @дурдах */
 .fb-cb{position:relative}
 .fb-wrap .fb-cm{padding-top:6px}
@@ -1702,6 +1719,21 @@ const RC_BRANCH = '<svg class="sp-br" viewBox="0 0 300 70" preserveAspectRatio="
   + '<g><circle cx="58" cy="38" r="5" fill="#d62839"/><circle cx="66" cy="42" r="4.5" fill="#e8394d"/><circle cx="61" cy="46" r="4" fill="#b81d30"/><circle cx="236" cy="34" r="5" fill="#d62839"/><circle cx="244" cy="38" r="4.5" fill="#e8394d"/></g>'
   + '<g fill="#fff" opacity=".9"><ellipse cx="40" cy="22" rx="14" ry="4"/><ellipse cx="120" cy="29" rx="18" ry="4.5"/><ellipse cx="200" cy="27" rx="16" ry="4"/><ellipse cx="270" cy="17" rx="12" ry="3.5"/></g></svg>';
 const RC_BOW = '<svg class="sp-bow" width="60" height="35" viewBox="0 0 80 46" aria-hidden="true"><path d="M40 22 C26 4 6 4 8 18 C10 30 28 28 40 22 Z" fill="#f0c24b" stroke="#a87412" stroke-width="2"/><path d="M40 22 C54 4 74 4 72 18 C70 30 52 28 40 22 Z" fill="#f0c24b" stroke="#a87412" stroke-width="2"/><path d="M38 24 L28 44 L34 42 L38 46 L40 26 Z M42 24 L52 44 L46 42 L42 46 L40 26 Z" fill="#c99a1c"/><circle cx="40" cy="22" r="6" fill="#f7d774" stroke="#a87412" stroke-width="1.5"/></svg>';
+// «Цасанхүү» — Premium-ийн өөрийн дүр: улаан малгай, ороолттой цасан бөмбөг, бөмбөлгийн ард шагайж гар даллана
+const RC_MASCOT = '<svg class="sp-mas" viewBox="0 0 120 130" aria-hidden="true">'
+  + '<ellipse cx="60" cy="124" rx="40" ry="5" fill="rgba(0,0,0,.25)"/>'
+  + '<g class="sp-mas-arm"><path d="M96 78 Q112 62 110 44" stroke="#6b4a2b" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M110 44 l-6 -6 M110 44 l7 -4 M109 46 l2 -9" stroke="#6b4a2b" stroke-width="3" stroke-linecap="round"/></g>'
+  + '<circle cx="60" cy="84" r="38" fill="#fdfdff"/><circle cx="60" cy="84" r="38" fill="url(#masShade)"/>'
+  + '<defs><radialGradient id="masShade" cx=".35" cy=".3" r=".8"><stop offset=".6" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#b9c8e6" stop-opacity=".9"/></radialGradient></defs>'
+  + '<path d="M26 62 Q60 78 94 62 L96 72 Q60 90 24 72 Z" fill="#d62839"/><path d="M78 70 L84 96 L74 96 L70 74 Z" fill="#b81d30"/><path d="M74 92 h12 M74 88 h11" stroke="#fff" stroke-width="2"/>'
+  + '<g class="sp-mas-eyes"><ellipse cx="47" cy="52" rx="5" ry="6.5" fill="#1d2330"/><ellipse cx="73" cy="52" rx="5" ry="6.5" fill="#1d2330"/><circle cx="49" cy="49.5" r="1.8" fill="#fff"/><circle cx="75" cy="49.5" r="1.8" fill="#fff"/></g>'
+  + '<ellipse cx="38" cy="62" rx="6" ry="3.5" fill="#ff9aa8" opacity=".8"/><ellipse cx="82" cy="62" rx="6" ry="3.5" fill="#ff9aa8" opacity=".8"/>'
+  + '<path d="M60 56 l9 3 -9 3 z" fill="#f28c28"/><path d="M52 66 Q60 72 68 66" stroke="#1d2330" stroke-width="2.4" fill="none" stroke-linecap="round"/>'
+  + '<circle cx="60" cy="96" r="2.6" fill="#1d2330"/><circle cx="60" cy="106" r="2.6" fill="#1d2330"/>'
+  + '<path d="M22 44 Q24 8 60 6 Q96 8 98 44 Z" fill="#d62839"/><path d="M34 40 Q36 18 50 12" stroke="#ef4b5d" stroke-width="4" fill="none" stroke-linecap="round" opacity=".7"/>'
+  + '<rect x="18" y="38" width="84" height="12" rx="6" fill="#fff"/><path d="M28 44 h64" stroke="#e5e9f2" stroke-width="2" stroke-dasharray="3 4"/>'
+  + '<path d="M54 30 l6 -6 6 6 -6 6z M54 22 l6 -6 6 6" fill="#fff"/>'
+  + '<circle cx="60" cy="6" r="7" fill="#fff"/></svg>';
 function rcSpotSlide(b, i){
   const link = b.link_post || b.link_url;
   const sparks = Array.from({ length:9 }, (_, k) => `<i class="sp-tw" style="left:${[8, 86, 16, 80, 6, 90, 22, 74, 50][k]}%;top:${[30, 26, 58, 54, 76, 72, 44, 40, 86][k]}%;--d:${(k * .37).toFixed(2)}s;--s:${[1, .7, .8, 1.1, .6, .9, .7, .8, .6][k]}"></i>`).join('');
@@ -1711,8 +1743,9 @@ function rcSpotSlide(b, i){
     <div class="sp-hang"><div class="sp-swing">${RC_BOW}<i class="sp-str"></i>
       <div class="sp-glow"></div>
       <div class="sp-orn"><div class="sp-face sp-front"><span class="sp-cap"></span>${b.image_data ? `<img alt="${esc(b.title || 'Онцлох хүн')}" src="${esc(b.image_data)}">` : b.image_path ? `<img alt="${esc(b.title || 'Онцлох хүн')}" data-rc-src="${esc(b.image_path)}">` : '<span class="sp-ph">⭐</span>'}<i class="sp-gloss"></i></div>
-        <div class="sp-face sp-back"><span class="sp-cap"></span><b>◆</b><small>premium</small></div></div></div></div>
-    <div class="sp-txt"><div class="sp-tag">✦ ${esc(b.tag || 'Өнөөдрийн онцлох хүн')} ✦</div>${b.title ? `<div class="sp-name">${esc(b.title)}</div>` : ''}${b.sub ? `<div class="sp-sub">${esc(b.sub)}</div>` : ''}</div>
+        <div class="sp-face sp-back"><span class="sp-cap"></span><b>◆</b><small>premium</small></div></div></div>${RC_MASCOT}</div>
+    <div class="sp-txt"><div class="sp-tag">✦ ${esc(b.tag || 'Өнөөдрийн онцлох хүн')} ✦</div>${b.title ? `<div class="sp-name">${esc(b.title)}</div>` : ''}</div>
+    ${b.sub ? `<div class="sp-tick" aria-label="${esc(b.sub)}"><div class="sp-tick-in" aria-hidden="true">${Array.from({ length:4 }, () => `<span>${esc(b.sub)}</span><i>✦</i>`).join('')}</div></div>` : ''}
     ${link ? `<button type="button" class="mb-hit" data-act="rc-banner-go" data-id="${b.id}" aria-label="${esc(b.title || 'Онцлох хүн')} — дэлгэрэнгүй"></button>` : ''}
   </div>`;
 }
