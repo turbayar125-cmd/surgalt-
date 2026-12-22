@@ -238,6 +238,39 @@ RCI.depts = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke=
 .mb-rowt{flex:1;min-width:0;display:flex;flex-direction:column}.mb-rowt b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mb-rowt small{color:var(--muted)}
 @media (max-width:760px){.mb-strip{padding:8px 12px;background:#fff}}
 @media (prefers-reduced-motion:reduce){.mb-slide{transition:none}}
+/* Онцлох хүн — гацуурын мөчрөөс унжсан бөмбөлөг */
+.mb-card{container-type:inline-size}
+.mb-slide.sp{background:radial-gradient(90% 55% at 50% 42%,#2a1640 0%,#170c28 45%,#0b0716 100%);align-items:center;overflow:hidden}
+.sp-bokeh{position:absolute;inset:0;background:radial-gradient(18px 18px at 14% 22%,rgba(255,200,90,.35),transparent 70%),radial-gradient(26px 26px at 84% 16%,rgba(255,90,110,.28),transparent 70%),radial-gradient(14px 14px at 78% 66%,rgba(255,215,120,.35),transparent 70%),radial-gradient(22px 22px at 12% 70%,rgba(120,200,255,.22),transparent 70%),radial-gradient(12px 12px at 60% 88%,rgba(255,215,120,.3),transparent 70%),radial-gradient(30px 30px at 30% 92%,rgba(255,90,110,.18),transparent 70%);animation:spBokeh 7s ease-in-out infinite alternate}
+@keyframes spBokeh{to{transform:translateY(-10px);opacity:.75}}
+.sp-tw{position:absolute;width:10px;height:10px;transform:scale(var(--s));pointer-events:none;background:radial-gradient(circle,#fff 0 18%,transparent 20%),linear-gradient(#fff,#fff) 50% 50%/1.5px 100% no-repeat,linear-gradient(#fff,#fff) 50% 50%/100% 1.5px no-repeat;filter:drop-shadow(0 0 4px #ffe08a);animation:spTw 2.4s var(--d) ease-in-out infinite}
+@keyframes spTw{0%,100%{opacity:.15;transform:scale(calc(var(--s) * .5)) rotate(0)}50%{opacity:1;transform:scale(var(--s)) rotate(45deg)}}
+.sp-br{position:absolute;left:-4%;top:-6px;width:108%;height:auto;z-index:3;filter:drop-shadow(0 4px 4px rgba(0,0,0,.45))}
+.sp-hang{position:relative;width:100%;flex:1;display:flex;justify-content:center;padding-top:44px;z-index:4}
+.sp-swing{position:relative;display:flex;flex-direction:column;align-items:center;transform-origin:50% 0;animation:spSwing 3.4s ease-in-out infinite alternate}
+@keyframes spSwing{from{transform:rotate(-8deg)}to{transform:rotate(8deg)}}
+.sp-bow{width:60px;height:35px;flex:none;margin-bottom:-6px;position:relative;z-index:2;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}
+.sp-str{display:block;width:3px;height:16px;background:linear-gradient(90deg,#a87412,#ffe08a,#a87412)}
+.sp-glow{position:absolute;left:50%;top:70px;width:200px;height:200px;transform:translateX(-50%);border-radius:50%;background:radial-gradient(circle,rgba(255,200,90,.38),transparent 65%);pointer-events:none;animation:spGlow 3s ease-in-out infinite alternate}
+@keyframes spGlow{to{opacity:.55;transform:translateX(-50%) scale(1.08)}}
+.sp-orn{position:relative;width:min(150px,56cqw);aspect-ratio:1;transform-style:preserve-3d;animation:spSpin 10s ease-in-out infinite;margin-top:10px}
+@keyframes spSpin{0%,64%{transform:rotateY(0)}74%,90%{transform:rotateY(180deg)}100%{transform:rotateY(360deg)}}
+.sp-face{position:absolute;inset:0;border-radius:50%;backface-visibility:hidden;-webkit-backface-visibility:hidden;box-shadow:0 14px 30px rgba(0,0,0,.55),0 0 0 4px #f0c24b,0 0 0 6px #8a5a0a,0 0 22px 6px rgba(255,200,90,.35)}
+.sp-front{background:#2a1640}
+.sp-front img{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;object-fit:cover;object-position:50% 22%}
+.sp-ph{position:absolute;inset:0;display:grid;place-items:center;font-size:56px}
+.sp-gloss{position:absolute;inset:0;border-radius:50%;background:radial-gradient(38% 26% at 30% 20%,rgba(255,255,255,.6),transparent 70%),radial-gradient(70% 70% at 50% 50%,transparent 62%,rgba(0,0,0,.35));pointer-events:none}
+.sp-back{transform:rotateY(180deg);background:radial-gradient(circle at 35% 30%,#ff6b7a,#c8102e 45%,#7a0716);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#ffe08a}
+.sp-back::before{content:"";position:absolute;left:0;right:0;top:44%;height:14%;background:repeating-linear-gradient(90deg,#f0c24b 0 6px,#a87412 6px 8px);opacity:.85}
+.sp-back b{position:relative;font-size:30px;line-height:1;margin-top:-18%}.sp-back small{position:relative;font-weight:800;letter-spacing:.08em;margin-top:26%;color:#fff}
+.sp-cap{position:absolute;left:50%;top:-13px;width:30px;height:17px;transform:translateX(-50%);border-radius:5px 5px 3px 3px;background:linear-gradient(90deg,#8a5a0a,#ffe08a 45%,#c99a1c 60%,#8a5a0a);z-index:3;box-shadow:0 2px 3px rgba(0,0,0,.5)}
+.sp-txt{position:relative;z-index:2;align-self:stretch;text-align:center;padding:6px 14px 28px}
+.sp-tag{font-size:10.5px;font-weight:800;letter-spacing:.2em;text-transform:uppercase;color:#f0c24b}
+.sp-name{font-family:Georgia,"Times New Roman",serif;font-style:italic;font-weight:700;font-size:clamp(34px,17cqw,52px);line-height:1.05;margin-top:2px;background:linear-gradient(180deg,#fff6d6 0%,#f7d774 45%,#c99a1c 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 6px rgba(0,0,0,.5))}
+.sp-sub{font-size:13px;color:#e9dcff;opacity:.85;margin-top:2px}
+.mb-card:has(.sp.on) .mb-logo{opacity:0}
+.mb-mini .sp-orn{width:78px}.mb-mini .sp-glow{width:110px;height:110px;top:50px}.mb-mini .sp-name{font-size:24px}.mb-mini .sp-tag{font-size:7.5px;letter-spacing:.1em}.mb-mini .sp-bow{width:36px;height:21px}.mb-mini .sp-hang{padding-top:14px}
+@media (prefers-reduced-motion:reduce){.sp-swing,.sp-orn,.sp-bokeh,.sp-tw,.sp-glow{animation:none}}
 /* Newsfeed: өргөн дэлгэц дээр 3 багана (зүүн — товчлол, баруун — хамт олон) */
 .fb-cq{container-type:inline-size}
 .wrap:has(> .fb-cq){max-width:1180px}
@@ -1523,7 +1556,29 @@ function rcBannersLive(){
   const t = ymd(new Date());
   return (RC.banners || []).filter(b => b.active && (!b.starts || b.starts <= t) && (!b.ends || b.ends >= t));
 }
+// «Өнөөдрийн онцлох хүн»: гацуурын мөчир дээрээс алтан туузаар унжсан бөмбөлөг тоглоом дотор зураг — савлаж, эргэнэ
+const RC_BRANCH = '<svg class="sp-br" viewBox="0 0 300 70" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><defs><linearGradient id="spNeedle" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f8f5b"/><stop offset="1" stop-color="#145c39"/></linearGradient></defs>'
+  + '<path d="M-10 18 Q150 40 310 14" stroke="#5b3a1e" stroke-width="5" fill="none"/>'
+  + Array.from({ length:26 }, (_, k) => { const x = -6 + k * 12.5, y = 18 + Math.sin(k / 25 * Math.PI) * 14; return `<path d="M${x} ${y} l-9 ${14 + (k % 3) * 3} M${x} ${y} l9 ${13 + (k % 2) * 4} M${x} ${y} l-3 ${17 + (k % 4) * 2} M${x} ${y} l4 -12 M${x} ${y} l-6 -10" stroke="${k % 2 ? '#2f8f5b' : '#1d6b43'}" stroke-width="3.2" stroke-linecap="round"/>`; }).join('')
+  + '<g><circle cx="58" cy="38" r="5" fill="#d62839"/><circle cx="66" cy="42" r="4.5" fill="#e8394d"/><circle cx="61" cy="46" r="4" fill="#b81d30"/><circle cx="236" cy="34" r="5" fill="#d62839"/><circle cx="244" cy="38" r="4.5" fill="#e8394d"/></g>'
+  + '<g fill="#fff" opacity=".9"><ellipse cx="40" cy="22" rx="14" ry="4"/><ellipse cx="120" cy="29" rx="18" ry="4.5"/><ellipse cx="200" cy="27" rx="16" ry="4"/><ellipse cx="270" cy="17" rx="12" ry="3.5"/></g></svg>';
+const RC_BOW = '<svg class="sp-bow" width="60" height="35" viewBox="0 0 80 46" aria-hidden="true"><path d="M40 22 C26 4 6 4 8 18 C10 30 28 28 40 22 Z" fill="#f0c24b" stroke="#a87412" stroke-width="2"/><path d="M40 22 C54 4 74 4 72 18 C70 30 52 28 40 22 Z" fill="#f0c24b" stroke="#a87412" stroke-width="2"/><path d="M38 24 L28 44 L34 42 L38 46 L40 26 Z M42 24 L52 44 L46 42 L42 46 L40 26 Z" fill="#c99a1c"/><circle cx="40" cy="22" r="6" fill="#f7d774" stroke="#a87412" stroke-width="1.5"/></svg>';
+function rcSpotSlide(b, i){
+  const link = b.link_post || b.link_url;
+  const sparks = Array.from({ length:9 }, (_, k) => `<i class="sp-tw" style="left:${[8, 86, 16, 80, 6, 90, 22, 74, 50][k]}%;top:${[30, 26, 58, 54, 76, 72, 44, 40, 86][k]}%;--d:${(k * .37).toFixed(2)}s;--s:${[1, .7, .8, 1.1, .6, .9, .7, .8, .6][k]}"></i>`).join('');
+  return `<div class="mb-slide sp${i === 0 ? ' on' : ''}">
+    <div class="sp-bokeh" aria-hidden="true"></div>${sparks}
+    ${RC_BRANCH}
+    <div class="sp-hang"><div class="sp-swing">${RC_BOW}<i class="sp-str"></i>
+      <div class="sp-glow"></div>
+      <div class="sp-orn"><div class="sp-face sp-front"><span class="sp-cap"></span>${b.image_path ? `<img alt="${esc(b.title || 'Онцлох хүн')}" data-rc-src="${esc(b.image_path)}">` : '<span class="sp-ph">⭐</span>'}<i class="sp-gloss"></i></div>
+        <div class="sp-face sp-back"><span class="sp-cap"></span><b>◆</b><small>premium</small></div></div></div></div>
+    <div class="sp-txt"><div class="sp-tag">✦ ${esc(b.tag || 'Өнөөдрийн онцлох хүн')} ✦</div>${b.title ? `<div class="sp-name">${esc(b.title)}</div>` : ''}${b.sub ? `<div class="sp-sub">${esc(b.sub)}</div>` : ''}</div>
+    ${link ? `<button type="button" class="mb-hit" data-act="rc-banner-go" data-id="${b.id}" aria-label="${esc(b.title || 'Онцлох хүн')} — дэлгэрэнгүй"></button>` : ''}
+  </div>`;
+}
 function rcBannerSlide(b, i){
+  if(b.kind === 'spot') return rcSpotSlide(b, i);
   const img = b.image_path, link = b.link_post || b.link_url;
   const text = b.title || b.sub || b.tag;
   return `<div class="mb-slide${i === 0 ? ' on' : ''}${img ? ' img' : ''}" style="${img ? '' : `background:${RC_BTHEME[b.theme] || RC_BTHEME.navy}`}">
@@ -1579,7 +1634,8 @@ function rcBannerForm(b){
   return `<form data-form="rc-banner" class="rc-form" data-id="${b.id || ''}">
     <div class="mb-row2"><label class="field"><span class="lbl-s">Байршил</span><select class="inp" name="slot"><option value="1"${b.slot === 1 ? ' selected' : ''}>1-р баннер (дээд)</option><option value="2"${b.slot === 2 ? ' selected' : ''}>2-р баннер (доод)</option></select></label>
       <label class="field"><span class="lbl-s">Дараалал</span><input class="inp" type="number" name="sort" value="${b.sort || 0}" min="0" max="99"></label></div>
-    <label class="field"><span class="lbl-s">Зураг (заавал биш — байвал өнгөний оронд зураг харагдана)</span><input class="inp" type="file" name="img" accept="image/*"></label>
+    <label class="field"><span class="lbl-s">Төрөл</span><select class="inp" name="kind"><option value="std"${b.kind !== 'spot' ? ' selected' : ''}>Энгийн баннер (зураг эсвэл өнгө)</option><option value="spot"${b.kind === 'spot' ? ' selected' : ''}>🎄 Өнөөдрийн онцлох хүн (бөмбөлөг тоглоом дотор зураг)</option></select></label>
+    <label class="field"><span class="lbl-s">Зураг (онцлох хүний хувьд — нүүр зураг; энгийн баннерт — бүтэн зураг)</span><input class="inp" type="file" name="img" accept="image/*"></label>
     ${b.image_path ? `<label class="check"><input type="checkbox" name="rmimg"> Одоогийн зургийг хасах</label>` : ''}
     <div class="mb-row2"><label class="field"><span class="lbl-s">Өнгө (зураггүй үед)</span><select class="inp" name="theme">${Object.entries(RC_BTHEME_N).map(([k, n]) => `<option value="${k}"${b.theme === k ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
       <label class="field"><span class="lbl-s">Дүрс (emoji)</span><input class="inp" name="emoji" maxlength="8" value="${esc(b.emoji || '')}" placeholder="🎆 ⚠️ 🏆"></label></div>
@@ -1596,10 +1652,11 @@ async function rcBannerSave(f){
   const id = Number(f.dataset.id) || null, old = id && RC.banners.find(b => b.id === id);
   const url = f.link_url.value.trim();
   if(url && !/^https:\/\//i.test(url)) return toast('Холбоос https:// -ээр эхлэх ёстой', 'bad');
-  const row = { slot:Number(f.slot.value), sort:Number(f.sort.value) || 0, theme:f.theme.value, emoji:f.emoji.value.trim() || null, tag:f.tag.value.trim() || null,
+  const row = { kind:f.kind.value, slot:Number(f.slot.value), sort:Number(f.sort.value) || 0, theme:f.theme.value, emoji:f.emoji.value.trim() || null, tag:f.tag.value.trim() || null,
     title:f.title.value.trim() || null, sub:f.sub.value.trim() || null, link_post:Number(f.link_post.value) || null, link_url:url || null,
     starts:f.starts.value || null, ends:f.ends.value || null, active:f.active.checked };
   const file = f.img.files[0];
+  if(row.kind === 'spot' && !row.tag) row.tag = 'Өнөөдрийн онцлох хүн';
   if(!file && !(old?.image_path && !f.rmimg?.checked) && !row.title && !row.tag) return toast('Зураг эсвэл гарчиг оруулна уу', 'bad');
   const btn = $('#bn-save'); btn.disabled = true; btn.textContent = 'Хадгалж байна…';
   try{
