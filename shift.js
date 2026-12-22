@@ -118,7 +118,7 @@ RCI.depts = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke=
 .rc-post.pinned{border-color:#e0a100;box-shadow:inset 3px 0 0 #e0a100}
 .rc-post .bd{white-space:pre-wrap;overflow-wrap:anywhere}
 /* ===== Newsfeed — Facebook маяг ===== */
-.fb-wrap{max-width:680px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+.fb-wrap{max-width:820px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
 .fb-feed{display:flex;flex-direction:column;gap:14px}
 .fb-comp,.fb-post{background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
 .fb-comp{padding:12px 14px 6px}
@@ -240,12 +240,11 @@ RCI.depts = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke=
 @media (prefers-reduced-motion:reduce){.mb-slide{transition:none}}
 /* Newsfeed: өргөн дэлгэц дээр 3 багана (зүүн — товчлол, баруун — хамт олон) */
 .fb-cq{container-type:inline-size}
-.wrap:has(> .fb-cq){max-width:1340px}
-.fb-shell{display:grid;grid-template-columns:minmax(0,680px);justify-content:center;gap:28px;align-items:start}
+.wrap:has(> .fb-cq){max-width:1180px}
+.fb-shell{display:grid;grid-template-columns:minmax(0,820px);justify-content:center;gap:28px;align-items:start}
 .fb-shell .fb-wrap{margin:0;width:100%}
-.fb-left,.fb-right{display:none;position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#050505;scrollbar-width:thin}
-@container (min-width:940px){.fb-shell{grid-template-columns:minmax(0,680px) 290px}.fb-right{display:flex;flex-direction:column;gap:2px}}
-@container (min-width:1240px){.fb-shell{grid-template-columns:250px minmax(0,680px) 290px}.fb-left{display:flex;flex-direction:column;gap:2px}}
+.fb-right{display:none;position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#050505;scrollbar-width:thin}
+@container (min-width:940px){.fb-shell{grid-template-columns:minmax(0,820px) 300px}.fb-right{display:flex;flex-direction:column;gap:2px}}
 .fb-nav,.fb-ct,.fb-pin{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;text-align:left;font:inherit;color:inherit;padding:8px;border-radius:8px;cursor:pointer}
 .fb-nav:hover,.fb-ct:hover,.fb-pin:hover{background:#e4e6eb}
 .fb-nav{font-size:15px;font-weight:500}
@@ -271,7 +270,7 @@ RCI.depts = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke=
 .fb-flash{animation:fbFlash 1.6s ease}
 @keyframes fbFlash{0%,40%{box-shadow:0 0 0 3px #1877f2}100%{box-shadow:0 1px 2px rgba(0,0,0,.2)}}
 /* Newsfeed v2 — Facebook-ийн өнгө, фонт, мобайл дээр ирмэгээс ирмэг хүртэл */
-.fb-wrap{--fb-blue:#1877f2;--fb-text:#050505;--fb-sub:#65676b;--fb-hover:#f2f2f2;--fb-bub:#f0f2f5;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--fb-text);max-width:680px}
+.fb-wrap{--fb-blue:#1877f2;--fb-text:#050505;--fb-sub:#65676b;--fb-hover:#f2f2f2;--fb-bub:#f0f2f5;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--fb-text);max-width:820px}
 .main:has(> .fb-wrap),.main:has(.fb-wrap){background:#f0f2f5}
 .fb-top{display:flex;align-items:center;gap:8px;padding:2px 2px 4px}
 .fb-top h1{flex:1;margin:0;font-size:24px;font-weight:800;letter-spacing:-.01em}
@@ -1509,7 +1508,7 @@ function rcBoard(){
   const nArch = RC.posts.filter(p => p.archived).length;
   const comp = RC.me && !RC.bArch ? `<div class="fb-comp"><div class="fb-comp-top">${avatar(rcProf(RC.me), 'md')}<button type="button" class="fb-comp-in" data-act="rc-post-new">${esc(rcFirst(RC.me.full_name))}, юу мэдээлэх вэ?</button><button type="button" class="fb-comp-ph" data-act="rc-post-new" data-pick="1" aria-label="Зураг нэмэх">${RC_FB_PHOTO}</button></div>
     <div class="fb-comp-act"><button type="button" data-act="rc-post-new" data-pick="1">${RC_FB_PHOTO} Зураг / видео</button><button type="button" data-act="rc-post-new"><span style="font-size:20px">✍️</span> Мэдээ бичих</button></div></div>` : '';
-  return `<div class="fb-cq"><div class="fb-shell">${rcFeedLeft()}<div class="fb-wrap">
+  return `<div class="fb-cq"><div class="fb-shell"><div class="fb-wrap">
   <div class="fb-top"><h1>${RC.bArch ? 'Архив' : 'Newsfeed'}</h1>
     ${RC.bArch ? `<button type="button" class="fb-chip" data-act="rc-barch" data-v="0">← Newsfeed</button>` : nArch ? `<button type="button" class="fb-chip" data-act="rc-barch" data-v="1">Архив (${nArch})</button>` : ''}
     <button type="button" class="fb-round" data-act="rc-refresh" aria-label="Шинэчлэх" title="Шинэчлэх"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 3v6h-6"/></svg></button></div>
@@ -1517,26 +1516,6 @@ function rcBoard(){
   ${fa ? `<div class="fb-filter">${avatar(rcPersonProf(fa, fam?.full_name), 'sm')}<span><b>${esc(fam?.full_name || fa)}</b>-ийн мэдээ</span><button type="button" class="fb-chip" data-act="rc-fauthor" data-e="">✕ Бүгдийг харах</button></div>` : comp}
   <div class="fb-feed">${list.length ? list.map(p => rcPostCard(p, seen)).join('') : `<div class="fb-post fb-empty">${fa ? 'Энэ хүн одоогоор мэдээ нийтлээгүй байна.' : RC.bArch ? 'Архивласан мэдээ алга.' : 'Одоогоор мэдээ алга. Анхны мэдээгээ нийтлээрэй!'}</div>`}</div></div>${rcFeedRight()}</div></div>`;
 }
-// Зүүн багана: профайл, товчлол, тогтоосон мэдээ (өргөн дэлгэц дээр)
-function rcFeedLeft(){
-  const me = RC.me, pend = me ? rcPending().length + RC.hs.filter(h => rcIsMine(h) && rcIsReview(h)).length : 0;
-  const myOpen = rcMyTasks().length + RC.tasks.filter(t => rcTaskMine(t) && t.status === 'review').length;
-  const items = RC.items.length || !RC.noItems ? rcItemStats('me').todo : 0;
-  const link = (v, ic, t, n) => `<button type="button" class="fb-nav" data-act="rc-nav" data-v="${v}"><span class="fb-nav-ic">${ic}</span><span>${t}</span>${n ? `<span class="fb-nav-n">${n}</span>` : ''}</button>`;
-  const pins = RC.posts.filter(p => p.pinned && !p.archived).slice(0, 5);
-  const myPosts = me ? RC.posts.filter(p => rcLc(p.author_email) === rcEmail()).length : 0;
-  return `<aside class="fb-left" aria-label="Товчлол">
-    ${me ? `<button type="button" class="fb-nav fb-me" data-act="rc-fauthor" data-e="${esc(rcEmail())}">${avatar(rcProf(me), 'md')}<span><b>${esc(me.full_name)}</b><small>${esc(me.position || [me.dept, me.roster && 'Roster ' + me.roster].filter(Boolean).join(' · '))}${myPosts ? ` · ${myPosts} мэдээ` : ''}</small></span></button>` : ''}
-    ${me ? link('ho', RCI.ho, 'Handover', pend) : ''}
-    ${link('tasks', RCI.task, 'Task Assignment', myOpen)}
-    ${RC.items.length || !RC.noItems ? link('items', RCI.items || RCI.task, 'Үргэлжлүүлэх ажил', items) : ''}
-    ${rcOverseer() ? link('depts', RCI.members, 'Алба') : ''}
-    ${link('hist', RCI.hist, 'History')}
-    ${pins.length ? `<div class="fb-side-h">📌 Тогтоосон мэдээ</div>${pins.map(p => `<button type="button" class="fb-pin" data-act="rc-goto-post" data-id="${p.id}"><b>${esc(p.title)}</b><small>${esc(p.author_name || '')} · ${rcAgo(p.created_at)}</small></button>`).join('')}` : ''}
-    <div class="fb-foot">Premium · Newsfeed</div>
-  </aside>`;
-}
-
 // ===== Баннер: баруун баганад 2 босоо баннер (тус бүр олон слайдтай, 6 сек тутам солигдоно) =====
 const RC_BTHEME = { navy:'radial-gradient(120% 80% at 80% 0%,#1f4f86 0%,#0f2238 55%,#0a1626 100%)', red:'linear-gradient(160deg,#c8102e 0%,#8d0b20 100%)', green:'linear-gradient(160deg,#0f7b5f 0%,#0a4d3c 100%)', gold:'linear-gradient(160deg,#f0b429 0%,#b7791f 100%)', purple:'linear-gradient(160deg,#6b3fa0 0%,#3d2066 100%)' };
 const RC_BTHEME_N = { navy:'Хар хөх', red:'Улаан', green:'Ногоон', gold:'Алтан шар', purple:'Ягаан' };
