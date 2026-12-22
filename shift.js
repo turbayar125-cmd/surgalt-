@@ -204,6 +204,14 @@ RCI.depts = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke=
 .fb-lbn.prev{left:10px}.fb-lbn.next{right:10px}
 .fb-lbc{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);color:#fff;font-size:13px;background:rgba(0,0,0,.5);padding:2px 10px;border-radius:999px}
 @media (max-width:760px){.fb-wrap{margin:0 -6px}.fb-comp,.fb-post{border-radius:10px}.fb-text.big{font-size:20px}}
+/* Онцлох хүн — урсдаг мөр (Тайлбар) */
+.sp-tick{position:relative;z-index:6;align-self:stretch;margin:-18px 0 22px;overflow:hidden;background:linear-gradient(90deg,#a87412,#f0c24b 20%,#ffe08a 50%,#f0c24b 80%,#a87412);box-shadow:0 3px 10px rgba(0,0,0,.4);transform:rotate(-3deg) scale(1.06)}
+.sp-tick-in{display:flex;width:max-content;animation:spTick 12s linear infinite}
+.sp-tick-in span{padding:6px 10px;font-weight:800;font-size:14px;color:#3b1d05;white-space:nowrap;letter-spacing:.02em}
+.sp-tick-in i{font-style:normal;color:#c8102e;align-self:center}
+@keyframes spTick{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.mb-mini .sp-tick-in span{font-size:10px;padding:3px 6px}
+@media (prefers-reduced-motion:reduce){.sp-tick-in{animation:none}}
 /* Цасанхүү */
 .sp-mas{position:absolute;right:3%;bottom:-2px;width:36%;z-index:5;filter:drop-shadow(0 6px 8px rgba(0,0,0,.45));transform-origin:50% 100%;animation:spPeek 6s ease-in-out infinite}
 @keyframes spPeek{0%,100%{transform:translateY(18%) rotate(6deg)}18%,70%{transform:translateY(0) rotate(-4deg)}80%{transform:translateY(4%) rotate(2deg)}}
@@ -1640,7 +1648,8 @@ function rcSpotSlide(b, i){
       <div class="sp-glow"></div>
       <div class="sp-orn"><div class="sp-face sp-front"><span class="sp-cap"></span>${b.image_data ? `<img alt="${esc(b.title || 'Онцлох хүн')}" src="${esc(b.image_data)}">` : b.image_path ? `<img alt="${esc(b.title || 'Онцлох хүн')}" data-rc-src="${esc(b.image_path)}">` : '<span class="sp-ph">⭐</span>'}<i class="sp-gloss"></i></div>
         <div class="sp-face sp-back"><span class="sp-cap"></span><b>◆</b><small>premium</small></div></div></div>${RC_MASCOT}</div>
-    <div class="sp-txt"><div class="sp-tag">✦ ${esc(b.tag || 'Өнөөдрийн онцлох хүн')} ✦</div>${b.title ? `<div class="sp-name">${esc(b.title)}</div>` : ''}${b.sub ? `<div class="sp-sub">${esc(b.sub)}</div>` : ''}</div>
+    <div class="sp-txt"><div class="sp-tag">✦ ${esc(b.tag || 'Өнөөдрийн онцлох хүн')} ✦</div>${b.title ? `<div class="sp-name">${esc(b.title)}</div>` : ''}</div>
+    ${b.sub ? `<div class="sp-tick" aria-label="${esc(b.sub)}"><div class="sp-tick-in" aria-hidden="true">${Array.from({ length:4 }, () => `<span>${esc(b.sub)}</span><i>✦</i>`).join('')}</div></div>` : ''}
     ${link ? `<button type="button" class="mb-hit" data-act="rc-banner-go" data-id="${b.id}" aria-label="${esc(b.title || 'Онцлох хүн')} — дэлгэрэнгүй"></button>` : ''}
   </div>`;
 }
