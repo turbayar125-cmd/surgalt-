@@ -1270,3 +1270,5 @@ do $$ begin
   drop trigger if exists rc_ver_bump on public.rc_banners;
   create trigger rc_ver_bump after insert or update or delete on public.rc_banners for each statement execute function public.rc_ver_bump('b');
 end $$;
+-- Баннерын төрөл: std — энгийн, spot — «Өнөөдрийн онцлох хүн» (бөмбөлөг тоглоом дотор зураг)
+alter table public.rc_banners add column if not exists kind text not null default 'std';
