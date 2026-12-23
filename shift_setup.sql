@@ -1472,3 +1472,22 @@ begin
 end $$;
 revoke all on function public.rc_push_comment(bigint) from public, anon;
 grant execute on function public.rc_push_comment(bigint) to authenticated;
+
+-- =====================================================================
+--  Superintendent эрхийг хүн бүрээр хасах боломж (rc_members.no_super)
+--  no_super = true бол албан тушаал нь Superintendent байсан ч нууцлалтай handover-ын эрх үйлчлэхгүй
+-- =====================================================================
+alter table public.rc_members add column if not exists no_super boolean not null default false;
+create or replace function public.rc_is_super(em text) returns boolean
+language plpgsql stable security definer set search_path = public as $$
+declare r boolean := false; nm text; ns boolean;
+begin
+  if em is null or to_regclass('public.employees') is null then return false; end if;
+  select lower(trim(full_name)), coalesce(no_super, false) into nm, ns from public.rc_members where email = lower(trim(em));
+  if ns then return false; end if;
+  execute $q$select exists (select 1 from public.employees e where coalesce(e.active, true) and e.position ilike '%superintendent%'
+      and (lower(trim(e.email)) = lower(trim($1)) or ($2 is not null and (lower(trim(e.full_name)) = $2
+        or lower(trim(e.full_name)) = trim(split_part($2, ' ', 2) || ' ' || split_part($2, ' ', 1))))))$q$ into r using em, nm;
+  return coalesce(r, false);
+exception when others then return false;
+end $$;
