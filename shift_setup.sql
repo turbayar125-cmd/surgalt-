@@ -1461,12 +1461,12 @@ begin
   if array_length(ment, 1) > 0 then
     perform net.http_post(url := fn, headers := jsonb_build_object('Content-Type', 'application/json', 'x-push-secret', sec),
       body := jsonb_build_object('to', to_jsonb(ment), 'tag', 'cmt-' || p.id, 'url', 'https://otpclicenses.mn/?post=' || p.id,
-        'title', '🔔 ' || coalesce(c.author_name, '') || ' таныг сэтгэгдэлдээ дурдлаа', 'body', left(c.body, 140)));
+        'title', '🔔 ' || coalesce(c.author_name, '') || ' таныг сэтгэгдэлдээ дурдлаа', 'body', left(coalesce(nullif(c.body, ''), '📷 Зураг'), 140)));
   end if;
   if lower(coalesce(p.author_email, '')) <> lower(coalesce(c.author_email, '')) and not (lower(p.author_email) = any (ment)) then
     perform net.http_post(url := fn, headers := jsonb_build_object('Content-Type', 'application/json', 'x-push-secret', sec),
       body := jsonb_build_object('to', to_jsonb(array[lower(p.author_email)]), 'tag', 'cmt-' || p.id, 'url', 'https://otpclicenses.mn/?post=' || p.id,
-        'title', '💬 ' || coalesce(c.author_name, '') || ' таны мэдээнд сэтгэгдэл бичлээ', 'body', left(c.body, 140)));
+        'title', '💬 ' || coalesce(c.author_name, '') || ' таны мэдээнд сэтгэгдэл бичлээ', 'body', left(coalesce(nullif(c.body, ''), '📷 Зураг'), 140)));
   end if;
   return 'pushed';
 end $$;
@@ -1490,4 +1490,38 @@ begin
         or lower(trim(e.full_name)) = trim(split_part($2, ' ', 2) || ' ' || split_part($2, ' ', 1))))))$q$ into r using em, nm;
   return coalesce(r, false);
 exception when others then return false;
+end $$;
+
+-- =====================================================================
+--  Сэтгэгдэлд зураг: rc_post_comments.image_path ('pc<мэдээний id>/...'), текстгүй ч болно
+-- =====================================================================
+alter table public.rc_post_comments add column if not exists image_path text;
+do $$ begin
+  alter table public.rc_post_comments drop constraint if exists rc_post_comments_body_check;
+  alter table public.rc_post_comments drop constraint if exists rc_post_comments_body_img_check;
+  alter table public.rc_post_comments add constraint rc_post_comments_body_img_check
+    check (length(body) <= 2000 and (length(trim(body)) > 0 or image_path is not null)
+           and (image_path is null or image_path ~ ('^pc' || post_id::text || '/[A-Za-z0-9._-]+$')));
+end $$;
+create or replace function public.rc_cimg_pid(p text) returns bigint
+language sql immutable as $$ select case when split_part(p, '/', 1) ~ '^pc[0-9]{1,18}$' then substr(split_part(p, '/', 1), 3)::bigint end $$;
+drop policy if exists "rc_cimg_read"   on storage.objects;
+drop policy if exists "rc_cimg_insert" on storage.objects;
+drop policy if exists "rc_cimg_delete" on storage.objects;
+create policy "rc_cimg_read"   on storage.objects for select to authenticated
+  using (bucket_id = 'shift-files' and public.rc_can_see_post(public.rc_cimg_pid(name)));
+create policy "rc_cimg_insert" on storage.objects for insert to authenticated
+  with check (bucket_id = 'shift-files' and public.rc_is_member() and public.rc_can_see_post(public.rc_cimg_pid(name)));
+create policy "rc_cimg_delete" on storage.objects for delete to authenticated
+  using (bucket_id = 'shift-files' and public.rc_cimg_pid(name) is not null and (owner = auth.uid() or public.is_admin()));
+
+-- push-д зурагтай сэтгэгдэл «📷 Зураг» гэж харагдана
+create or replace function public.rc_cmt_fill() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  new.author_id := auth.uid(); new.created_at := now();
+  new.author_email := public.rc_email();
+  new.author_name := coalesce((select full_name from public.rc_members where email = new.author_email), new.author_email);
+  new.body := left(trim(coalesce(new.body, '')), 2000);
+  return new;
 end $$;
