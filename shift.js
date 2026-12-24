@@ -221,6 +221,15 @@ RCI.depts = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke=
 @keyframes spBlink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
 .mb-mini .sp-mas{width:34%}
 @media (prefers-reduced-motion:reduce){.sp-mas,.sp-mas-arm,.sp-mas-eyes{animation:none}}
+/* Сэтгэгдлийн зураг */
+.fb-cam{display:grid;place-items:center;color:#65676b;cursor:pointer}
+.fb-cam:hover{color:#45bd62}
+.fb-cimg{display:block;margin-top:4px;border:0;padding:0;background:none;cursor:zoom-in;border-radius:14px;overflow:hidden;max-width:260px}
+.fb-cimg img{display:block;max-width:260px;max-height:260px;object-fit:cover;border-radius:14px}
+.fb-cb.noimgtxt{padding-bottom:5px}
+.fb-cprev{position:relative;align-self:flex-start;margin-left:40px}
+.fb-cprev img{display:block;max-width:140px;max-height:140px;border-radius:10px;object-fit:cover;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.fb-cprev button{position:absolute;top:-8px;right:-8px;width:26px;height:26px;border-radius:50%;border:0;background:#3a3b3c;color:#fff;cursor:pointer;font-size:13px}
 /* Сэтгэгдлийн reaction, emoji, @дурдах */
 .fb-cb{position:relative}
 .fb-wrap .fb-cm{padding-top:6px}
@@ -1603,6 +1612,7 @@ function rcMentionHtml(text, mentions){
   for(const m of names){ const at = esc('@' + m.full_name); h = h.split(at).join(`<button type="button" class="fb-at" data-act="rc-fauthor" data-e="${esc(rcLc(m.email))}">@${esc(m.full_name)}</button>`); }
   return h;
 }
+const RC_REACT_EN = { like:'Like', love:'Love', haha:'Haha', wow:'Wow', sad:'Sad', angry:'Angry' };
 const rcCReactsOf = id => (RC.creacts || []).filter(r => r.comment_id === id);
 function rcSocial(p){
   if(!RC.social) return '';
@@ -1617,12 +1627,13 @@ function rcSocial(p){
     const cr = rcCReactsOf(c.id), cmy = cr.find(r => rcLc(r.email) === me), cK = cmy && RC_RK[cmy.kind];
     const ccnt = {}; for(const r of cr) ccnt[r.kind] = (ccnt[r.kind] || 0) + 1;
     const ctop = Object.entries(ccnt).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k]) => RC_RK[k]?.[1] || '👍').join('');
-    return `<div class="fb-c">${avatar(pr, 'sm')}<div class="fb-cw"><div class="fb-cb"><b>${esc(c.author_name || c.author_email)}</b><span>${rcMentionHtml(c.body, c.mentions)}</span>
+    return `<div class="fb-c">${avatar(pr, 'sm')}<div class="fb-cw"><div class="fb-cb${c.body ? '' : ' noimgtxt'}"><b>${esc(c.author_name || c.author_email)}</b>${c.body ? `<span>${rcMentionHtml(c.body, c.mentions)}</span>` : ''}
         ${cr.length ? `<span class="fb-cbadge" title="${esc(cr.map(r => (RC_RK[r.kind]?.[1] || '') + ' ' + (r.name || r.email)).join('\n'))}">${ctop}${cr.length > 1 ? `<small>${cr.length}</small>` : ''}</span>` : ''}</div>
+      ${c.image_path ? `<button type="button" class="fb-cimg" data-act="rc-lbc" data-path="${esc(c.image_path)}" aria-label="Зураг томоор харах"><img alt="Сэтгэгдлийн зураг" data-rc-src="${esc(c.image_path)}" loading="lazy"></button>` : ''}
       <div class="fb-cm"><span title="${rcTime(c.created_at)}">${rcAgo(c.created_at)}</span>
-        ${RC.me && !RC.noCReact ? `<span class="fb-crw"><button type="button" class="fb-clike${cmy ? ' on k-' + cmy.kind : ''}" data-act="rc-creact" data-id="${c.id}" data-k="${cmy ? '' : 'like'}">${cK ? cK[2] : 'Таалагдлаа'}</button><span class="fb-pick" role="group" aria-label="Reaction сонгох">${RC_REACTS.map(r => `<button type="button" data-act="rc-creact" data-id="${c.id}" data-k="${r[0]}" title="${r[2]}" aria-label="${r[2]}">${r[1]}</button>`).join('')}</span></span>` : ''}
-        ${RC.me ? `<button type="button" data-act="rc-reply" data-id="${p.id}" data-e="${esc(rcLc(c.author_email))}">Хариулах</button>` : ''}
-        ${mine || S.admin ? `<button type="button" data-act="rc-cdel" data-id="${c.id}">Устгах</button>` : ''}</div></div></div>`; };
+        ${RC.me && !RC.noCReact ? `<span class="fb-crw"><button type="button" class="fb-clike${cmy ? ' on k-' + cmy.kind : ''}" data-act="rc-creact" data-id="${c.id}" data-k="${cmy ? '' : 'like'}">${cK ? RC_REACT_EN[cmy.kind] : 'Like'}</button><span class="fb-pick" role="group" aria-label="Reactions">${RC_REACTS.map(r => `<button type="button" data-act="rc-creact" data-id="${c.id}" data-k="${r[0]}" title="${RC_REACT_EN[r[0]]}" aria-label="${RC_REACT_EN[r[0]]}">${r[1]}</button>`).join('')}</span></span>` : ''}
+        ${RC.me ? `<button type="button" data-act="rc-reply" data-id="${p.id}" data-e="${esc(rcLc(c.author_email))}">Reply</button>` : ''}
+        ${mine || S.admin ? `<button type="button" data-act="rc-cdel" data-id="${c.id}">Delete</button>` : ''}</div></div></div>`; };
   const myK = my && RC_RK[my.kind];
   return `<div class="fb-soc" data-soc="${p.id}">
     ${rs.length || cs.length ? `<div class="fb-stats">${rs.length ? `<span class="fb-rs" title="${esc(names)}">${top}<span>${label}</span></span>` : '<span></span>'}${cs.length ? `<button type="button" class="fb-ccount" data-act="rc-copen" data-id="${p.id}">${cs.length} сэтгэгдэл</button>` : ''}</div>` : ''}
@@ -1630,12 +1641,13 @@ function rcSocial(p){
         <div class="fb-pick" role="group" aria-label="Reaction сонгох">${RC_REACTS.map(r => `<button type="button" data-act="rc-react" data-id="${p.id}" data-k="${r[0]}" title="${r[2]}" aria-label="${r[2]}">${r[1]}</button>`).join('')}</div></div>
       <button type="button" class="fb-act" data-act="rc-cfocus" data-id="${p.id}">${RC_FB_CMT}Сэтгэгдэл</button></div>` : ''}
     ${cs.length || RC.me ? `<div class="fb-cs">${!open && cs.length > 2 ? `<button type="button" class="fb-cmore" data-act="rc-copen" data-id="${p.id}">Өмнөх ${cs.length - 2} сэтгэгдлийг харах</button>` : ''}${shown.map(cmt).join('')}
-      ${RC.me ? `<form class="fb-cf" data-form="rc-cmt" data-id="${p.id}">${avatar(rcProf(RC.me), 'sm')}<textarea class="inp" name="body" rows="1" maxlength="2000" placeholder="Сэтгэгдэл бичих… (@ — хүн дурдах)" aria-label="Сэтгэгдэл" data-rccmt="${p.id}" data-mention>${esc(RC.cdraft[p.id] || '')}</textarea><button type="button" class="fb-emo-b" data-act="rc-emoji" aria-label="Emoji нэмэх" title="Emoji">😊</button><button type="submit" class="fb-send" aria-label="Илгээх"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 20l18-8L3 4v6l12 2-12 2z"/></svg></button></form>` : ''}</div>` : ''}
+      ${RC.me && RC.cimg?.[p.id] ? `<div class="fb-cprev"><img alt="" src="${RC.cimg[p.id]._u || (RC.cimg[p.id]._u = URL.createObjectURL(RC.cimg[p.id]))}"><button type="button" data-act="rc-cimg-rm" data-id="${p.id}" aria-label="Зургийг хасах">✕</button></div>` : ''}
+      ${RC.me ? `<form class="fb-cf" data-form="rc-cmt" data-id="${p.id}">${avatar(rcProf(RC.me), 'sm')}<textarea class="inp" name="body" rows="1" maxlength="2000" placeholder="Сэтгэгдэл бичих… (@ — хүн дурдах)" aria-label="Сэтгэгдэл" data-rccmt="${p.id}" data-mention>${esc(RC.cdraft[p.id] || '')}</textarea><button type="button" class="fb-emo-b" data-act="rc-emoji" aria-label="Emoji нэмэх" title="Emoji">😊</button><label class="fb-emo-b fb-cam" title="Зураг нэмэх" aria-label="Зураг нэмэх"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><input type="file" accept="image/*" hidden data-rccimg="${p.id}"></label><button type="submit" class="fb-send" aria-label="Илгээх"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 20l18-8L3 4v6l12 2-12 2z"/></svg></button></form>` : ''}</div>` : ''}
   </div>`;
 }
 function rcSocRerender(id){
   const p = RC.posts.find(x => x.id === id), el = document.querySelector(`[data-soc="${id}"]`); if(!p || !el) return;
-  el.outerHTML = rcSocial(p);
+  el.outerHTML = rcSocial(p); rcFillUrls('.main');
 }
 // Урт текстийг Facebook шиг «… Цааш үзэх»-ээр хураана
 function rcSeeMore(id, text, big){
@@ -1900,16 +1912,23 @@ async function rcPostSave(f){
   rcFailed(failed, 'Мэдээ');
 }
 async function rcCmtSave(f){
-  const id = Number(f.dataset.id), t = f.body.value.trim(); if(!t || !RC.me) return;
+  const id = Number(f.dataset.id), t = f.body.value.trim(), img = RC.cimg?.[id]; if((!t && !img) || !RC.me) return;
   const btn = f.querySelector('.fb-send'); btn.disabled = true;
   try{
     let c;
-    const ment = rcMentionsIn(t);
-    if(DEMO) c = { id:++RC.demoId, post_id:id, body:t, mentions:ment, author_email:rcEmail(), author_name:RC.me.full_name, created_at:new Date().toISOString() };
-    else { const { data, error } = await sb.from('rc_post_comments').insert(ment.length ? { post_id:id, body:t, mentions:ment } : { post_id:id, body:t }).select().single(); if(error) throw error; c = data;
+    const ment = rcMentionsIn(t); let image_path = null;
+    if(img){
+      const pr = await rcPrep(img);
+      image_path = `pc${id}/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.${(pr.name.split('.').pop() || 'jpg').toLowerCase()}`;
+      if(DEMO) RC.urls[image_path] = { url:URL.createObjectURL(pr.blob), exp:Infinity };
+      else { const up = await sb.storage.from(RC_BUCKET).upload(image_path, pr.blob, { contentType:pr.type, upsert:false }); if(up.error) throw up.error; }
+    }
+    const crow = { post_id:id, body:t }; if(ment.length) crow.mentions = ment; if(image_path) crow.image_path = image_path;
+    if(DEMO) c = { ...crow, id:++RC.demoId, mentions:ment, author_email:rcEmail(), author_name:RC.me.full_name, created_at:new Date().toISOString() };
+    else { const { data, error } = await sb.from('rc_post_comments').insert(crow).select().single(); if(error) throw error; c = data;
       if(RC.seenCmt != null && c.id > RC.seenCmt) RC.seenCmt = c.id;
       sb.rpc('rc_push_comment', { cid:c.id }).then(r => r.error && console.warn('push', r.error.message), e => console.warn('push', e)); }
-    RC.cmts.push(c); delete RC.cdraft[id]; RC.cOpen[id] = true; rcSocRerender(id);
+    RC.cmts.push(c); delete RC.cdraft[id]; if(RC.cimg) delete RC.cimg[id]; RC.cOpen[id] = true; rcSocRerender(id);
     document.querySelector(`[data-rccmt="${id}"]`)?.focus();
   } catch(e){ console.error(e); btn.disabled = false; toast(errMsg(e), 'bad'); }
 }
@@ -2260,13 +2279,15 @@ const RC_ACT = {
     if(!t) return; if(m && rcLc(m.email) !== rcEmail() && !t.value.includes('@' + m.full_name)) t.value = `@${m.full_name} ` + t.value.replace(/^\s+/, '');
     RC.cdraft[a.dataset.id] = t.value; t.focus(); t.setSelectionRange(t.value.length, t.value.length); },
   'rc-emoji': a => rcEmojiOpen(a),
+  'rc-cimg-rm': a => { if(RC.cimg) delete RC.cimg[a.dataset.id]; rcSocRerender(Number(a.dataset.id)); },
+  'rc-lbc': a => { openModal({ title:'Зураг', wide:true, body:`<div class="fb-lb"><img alt="Сэтгэгдлийн зураг" data-rc-src="${esc(a.dataset.path)}"></div>` }); rcFillUrls(); },
   'rc-emo-pick': a => { const t = RC.emoT; rcEmojiClose(); if(!t) return; rcInsertAt(t, a.dataset.e); },
   'rc-at-pick': a => rcMentionPick(Number(a.dataset.i)),
   'rc-cfocus': a => { const t = document.querySelector(`[data-rccmt="${a.dataset.id}"]`); if(t){ t.focus(); t.scrollIntoView({ block:'center', behavior:'smooth' }); } },
   'rc-copen': a => { const id = Number(a.dataset.id); RC.cOpen[id] = true; rcSocRerender(id); },
   'rc-cdel': async a => { const id = Number(a.dataset.id), c = RC.cmts.find(x => x.id === id); if(!c) return;
-    if(!await askConfirm('Энэ сэтгэгдлийг устгах уу?', 'Устгах')) return;
-    const ok = await run(async () => { if(!DEMO){ const { error } = await sb.from('rc_post_comments').delete().eq('id', id); if(error) throw error; } RC.cmts = RC.cmts.filter(x => x.id !== id); return true; });
+    if(!await askConfirm('Delete this comment?', 'Delete')) return;
+    const ok = await run(async () => { if(!DEMO){ const { error } = await sb.from('rc_post_comments').delete().eq('id', id); if(error) throw error; if(c.image_path) sb.storage.from(RC_BUCKET).remove([c.image_path]).catch(() => {}); } RC.cmts = RC.cmts.filter(x => x.id !== id); return true; });
     if(ok) rcSocRerender(c.post_id); },
   'rc-fauthor': a => { RC.fAuthor = a.dataset.e || null; RC.bArch = false; render(); window.scrollTo({ top:0 }); },
   'rc-goto-post': a => { RC.fAuthor = null; RC.bArch = false; render(); const el = document.querySelector(`[data-post="${a.dataset.id}"]`); if(el){ el.scrollIntoView({ behavior:'smooth', block:'start' }); el.classList.add('fb-flash'); setTimeout(() => el.classList.remove('fb-flash'), 1600); } },
@@ -2553,6 +2574,12 @@ function rcMentionPick(i){
   rcMentionClose(); t.focus(); t.setSelectionRange(p, p); t.dispatchEvent(new Event('input', { bubbles:true }));
 }
 document.addEventListener('input', ev => { const t = ev.target; if(t.matches?.('textarea[data-mention]')) rcMentionScan(t); });
+document.addEventListener('change', ev => { const t = ev.target; if(!t.dataset || !('rccimg' in t.dataset)) return;
+  const f = t.files?.[0], id = Number(t.dataset.rccimg); if(!f) return;
+  if(!/^image\//.test(f.type)) return toast('Зөвхөн зураг оруулна уу', 'bad');
+  if(f.size > 25 * 1048576) return toast('Зураг 25 MB-аас их байна', 'bad');
+  const ta = document.querySelector(`[data-rccmt="${id}"]`); if(ta) RC.cdraft[id] = ta.value;
+  (RC.cimg ||= {})[id] = f; rcSocRerender(id); RC.cFocus = String(id); document.querySelector(`[data-rccmt="${id}"]`)?.focus(); });
 document.addEventListener('keydown', ev => {
   const a = RC.at; if(!a || ev.target !== a.t) return;
   if(ev.key === 'ArrowDown' || ev.key === 'ArrowUp'){ ev.preventDefault(); ev.stopImmediatePropagation(); a.i = (a.i + (ev.key === 'ArrowDown' ? 1 : -1) + a.list.length) % a.list.length; rcMentionDraw(); }
